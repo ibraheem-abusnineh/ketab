@@ -39,7 +39,7 @@ interface DirectoryUser {
 }
 
 type Role = 'ex' | 'ad';
-type TabId = 'ov' | 'fd' | 'dir' | 'co' | 'cv' | 'rt' | 'fb' | 'us' | 'lg' | 'dq' | 'ch' | 'rc';
+type TabId = 'ov' | 'fd' | 'dir' | 'co' | 'cv' | 'fb' | 'us' | 'lg' | 'dq' | 'ch' | 'rc';
 
 const MAROON = '#8B2F3C';
 
@@ -48,8 +48,7 @@ const TAB_LABELS: Record<TabId, string> = {
   fd: 'المدارس',
   dir: 'المديريات',
   co: 'المقررات',
-  cv: 'زيارات المحتوى',
-  rt: 'تقييم المحتوى',
+  cv: 'المحتوى والتقييمات',
   fb: 'الملاحظات والاستفسارات',
   us: 'المستخدمون',
   lg: 'سجل الدخول',
@@ -59,7 +58,7 @@ const TAB_LABELS: Record<TabId, string> = {
 };
 
 const TABS: Record<Role, TabId[]> = {
-  ex: ['ov', 'fd', 'dir', 'co', 'cv', 'rt', 'fb'],
+  ex: ['ov', 'fd', 'dir', 'co', 'cv', 'fb'],
   ad: ['us', 'lg', 'dq', 'ch', 'rc'],
 };
 
@@ -411,13 +410,6 @@ interface ContentViewType {
   viewers: number;
 }
 
-interface ContentRatingRow {
-  contentType: string;
-  contentId: string;
-  votes: number;
-  average: number;
-}
-
 interface CourseRow {
   nationalNumber: string;
   name: string;
@@ -476,7 +468,6 @@ const ReportsPage: React.FC = () => {
     courses: [],
     rows: [],
   });
-  const [ratings, setRatings] = useState<ContentRatingRow[]>([]);
   const [contentViews, setContentViews] = useState<{ items: ContentViewItem[]; types: ContentViewType[] }>({
     items: [],
     types: [],
@@ -507,7 +498,7 @@ const ReportsPage: React.FC = () => {
     try {
       setLoading(true);
       const query = buildQuery({ startDate: range.startDate, endDate: range.endDate });
-      const [schoolData, userData, timeData, usersData, visitsData, notificationsData, courseData, ratingData, viewsData] = await Promise.all([
+      const [schoolData, userData, timeData, usersData, visitsData, notificationsData, courseData, viewsData] = await Promise.all([
         getJson<ReportsSchoolResponse>(`/api/reports/by-school${query}`),
         getJson<ReportsUserResponse>(`/api/reports/by-user${query}`),
         getJson<TimeResponse>(`/api/stats/by-time${query}`),
@@ -517,7 +508,6 @@ const ReportsPage: React.FC = () => {
         getJson<{ data: { courses: CourseStat[]; rows: CourseRow[] } }>(
           `/api/stats/course-activity${query}`
         ),
-        getJson<{ data: ContentRatingRow[] }>('/api/stats/content-ratings'),
         getJson<{ data: { items: ContentViewItem[]; types: ContentViewType[] } }>(
           `/api/stats/content-views${query}`
         ),
@@ -540,7 +530,6 @@ const ReportsPage: React.FC = () => {
       setDirectory((usersData.users || []).filter((user: DirectoryUser) => !isInternalUser(user)));
       setNotifications(notificationsData.notifications || []);
       setCourseStats(courseData.data || { courses: [], rows: [] });
-      setRatings(ratingData.data || []);
       setContentViews(viewsData.data || { items: [], types: [] });
       setError('');
     } catch (err: any) {
@@ -1306,6 +1295,26 @@ const ReportsPage: React.FC = () => {
         />
         <Kpi label="محتوى تمت زيارته" value={n(contentViews.items.length)} />
         <Kpi
+          label="محتوى تم تقييمه"
+          value={n(contentViews.items.filter((row) => row.ratingsCount > 0).length)}
+        />
+        <Kpi
+          label="إجمالي التقييمات"
+          value={n(contentViews.items.reduce((sum, row) => sum + row.ratingsCount, 0))}
+        />
+        <Kpi
+          label="متوسط التقييم العام"
+          value={
+            contentViews.items.reduce((sum, row) => sum + row.ratingsCount, 0) > 0
+              ? (
+                  contentViews.items.reduce((sum, row) => sum + row.averageRating * row.ratingsCount, 0) /
+                  contentViews.items.reduce((sum, row) => sum + row.ratingsCount, 0)
+                ).toFixed(1)
+              : '—'
+          }
+          hint="من 5"
+        />
+        <Kpi
           label="الحروف"
           value={n(contentViews.types.find((row) => row.contentType === 'letter')?.views || 0)}
           hint={formatDuration(
@@ -1401,56 +1410,18 @@ const ReportsPage: React.FC = () => {
           max={Math.max(...contentViews.types.map((row) => row.views), 1)}
         />
       </div>
-    </>
-  );
 
-  const viewRatings = (
-    <>
-      <div className="grid">
-        <Kpi label="محتوى تم تقييمه" value={n(ratings.length)} />
-        <Kpi label="إجمالي التقييمات" value={n(ratings.reduce((sum, row) => sum + row.votes, 0))} />
-        <Kpi
-          label="متوسط التقييم العام"
-          value={
-            ratings.length > 0
-              ? (ratings.reduce((sum, row) => sum + row.average * row.votes, 0) /
-                  Math.max(1, ratings.reduce((sum, row) => sum + row.votes, 0))
-                ).toFixed(1)
-              : '—'
-          }
-          hint="من 5"
-        />
-        <Kpi
-          label="أعلى تقييم"
-          value={ratings.length > 0 ? `${Math.max(...ratings.map((row) => row.average)).toFixed(1)}` : '—'}
-          hint="من 5"
-        />
-      </div>
-      <div className="card" style={{ marginTop: 12 }}>
-        <h3>تقييم المحتوى</h3>
-        <Table
-          head={['المحتوى', 'النوع', 'عدد التقييمات', 'المتوسط']}
-          rows={[...ratings]
-            .sort((a, b) => b.average - a.average || b.votes - a.votes)
-            .map((row) => [
-              row.contentId.replace(/^en:/, '') + (row.contentId.startsWith('en:') ? ' (EN)' : ''),
-              row.contentType === 'letter' ? 'حرف' : row.contentType === 'awareness' ? 'توعية' : 'رقم',
-              n(row.votes),
-              `${row.average} / 5`,
-            ])}
-          empty="لا توجد تقييمات بعد — تظهر هنا بعد أن يقيّم المستخدمون المحتوى."
-        />
-      </div>
       <div className="card" style={{ marginTop: 12 }}>
         <h3>أعلى المحتوى تقييمًا</h3>
         <Bars
-          rows={[...ratings]
-            .sort((a, b) => b.average - a.average)
+          rows={[...contentViews.items]
+            .filter((row) => row.ratingsCount > 0)
+            .sort((a, b) => b.averageRating - a.averageRating || b.ratingsCount - a.ratingsCount)
             .slice(0, 10)
             .map((row) => [
               row.contentId.replace(/^en:/, '') + (row.contentId.startsWith('en:') ? ' (EN)' : ''),
-              Math.round(row.average * 100),
-              `${row.average} / 5`,
+              Math.round(row.averageRating * 100),
+              `${row.averageRating} / 5 · ${n(row.ratingsCount)} تقييم`,
             ])}
           max={500}
         />
@@ -1709,7 +1680,6 @@ const ReportsPage: React.FC = () => {
     dir: viewDirectorates,
     co: viewCourses,
     cv: viewContentViews,
-    rt: viewRatings,
     fb: viewFeedback,
     us: viewUsers,
     lg: viewLogins,
