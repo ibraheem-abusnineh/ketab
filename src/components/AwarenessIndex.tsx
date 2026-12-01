@@ -6,6 +6,8 @@ import { getAuthState } from '../utils/auth';
 import { useCourseState } from '../utils/courseState';
 import CourseTabRow from './CourseTabRow';
 import ContentRating from './ContentRating';
+import { useContentView } from '../hooks/useContentView';
+import { useContentTime } from '../hooks/useContentTime';
 
 const AWARENESS_VIDEOS = [
   { src: '/awareness/focus-on-road.mp4', titleEn: 'Focus on the Road', titleAr: 'ركّز على الطريق' },
@@ -22,6 +24,9 @@ const AwarenessIndex: React.FC = () => {
   const awarenessLocked = availability.awareness?.locked;
   const isDev = getAuthState().user?.role === 'developer';
   const [activeIndex, setActiveIndex] = React.useState(0);
+  const activeClip = AWARENESS_VIDEOS[activeIndex] ?? AWARENESS_VIDEOS[0];
+  useContentView('awareness', activeClip?.src);
+  useContentTime('awareness', activeClip?.src);
 
   const labels = {
     lockedTitle: isEnglish ? 'Course Locked' : 'المحتوى مقفل',

@@ -39,7 +39,7 @@ interface DirectoryUser {
 }
 
 type Role = 'ex' | 'ad';
-type TabId = 'ov' | 'fd' | 'dir' | 'co' | 'rt' | 'fb' | 'us' | 'lg' | 'dq' | 'ch' | 'rc';
+type TabId = 'ov' | 'fd' | 'dir' | 'co' | 'cv' | 'rt' | 'fb' | 'us' | 'lg' | 'dq' | 'ch' | 'rc';
 
 const MAROON = '#8B2F3C';
 
@@ -48,6 +48,7 @@ const TAB_LABELS: Record<TabId, string> = {
   fd: 'المدارس',
   dir: 'المديريات',
   co: 'المقررات',
+  cv: 'زيارات المحتوى',
   rt: 'تقييم المحتوى',
   fb: 'الملاحظات والاستفسارات',
   us: 'المستخدمون',
@@ -58,7 +59,7 @@ const TAB_LABELS: Record<TabId, string> = {
 };
 
 const TABS: Record<Role, TabId[]> = {
-  ex: ['ov', 'fd', 'dir', 'co', 'rt', 'fb'],
+  ex: ['ov', 'fd', 'dir', 'co', 'cv', 'rt', 'fb'],
   ad: ['us', 'lg', 'dq', 'ch', 'rc'],
 };
 
@@ -386,6 +387,30 @@ interface CourseStat {
   users: number;
 }
 
+interface ContentViewRater {
+  name: string;
+  nationalNumber: string;
+  rating: number;
+  at: string | null;
+}
+
+interface ContentViewItem {
+  contentType: string;
+  contentId: string;
+  views: number;
+  viewers: number;
+  seconds: number;
+  averageRating: number;
+  ratingsCount: number;
+  raters: ContentViewRater[];
+}
+
+interface ContentViewType {
+  contentType: string;
+  views: number;
+  viewers: number;
+}
+
 interface ContentRatingRow {
   contentType: string;
   contentId: string;
@@ -452,6 +477,10 @@ const ReportsPage: React.FC = () => {
     rows: [],
   });
   const [ratings, setRatings] = useState<ContentRatingRow[]>([]);
+  const [contentViews, setContentViews] = useState<{ items: ContentViewItem[]; types: ContentViewType[] }>({
+    items: [],
+    types: [],
+  });
   const [notifications, setNotifications] = useState<
     Array<{ id: string; type: string; userName: string; timestamp: string; status?: string; read: boolean; changes: Array<{ field: string; oldValue: string; newValue: string }> }>
   >([]);
@@ -478,7 +507,7 @@ const ReportsPage: React.FC = () => {
     try {
       setLoading(true);
       const query = buildQuery({ startDate: range.startDate, endDate: range.endDate });
-      const [schoolData, userData, timeData, usersData, visitsData, notificationsData, courseData, ratingData] = await Promise.all([
+      const [schoolData, userData, timeData, usersData, visitsData, notificationsData, courseData, ratingData, viewsData] = await Promise.all([
         getJson<ReportsSchoolResponse>(`/api/reports/by-school${query}`),
         getJson<ReportsUserResponse>(`/api/reports/by-user${query}`),
         getJson<TimeResponse>(`/api/stats/by-time${query}`),
@@ -489,6 +518,9 @@ const ReportsPage: React.FC = () => {
           `/api/stats/course-activity${query}`
         ),
         getJson<{ data: ContentRatingRow[] }>('/api/stats/content-ratings'),
+        getJson<{ data: { items: ContentViewItem[]; types: ContentViewType[] } }>(
+          `/api/stats/content-views${query}`
+        ),
       ]);
       setSchools(
         (schoolData.data || []).length >= 0
@@ -509,6 +541,7 @@ const ReportsPage: React.FC = () => {
       setNotifications(notificationsData.notifications || []);
       setCourseStats(courseData.data || { courses: [], rows: [] });
       setRatings(ratingData.data || []);
+      setContentViews(viewsData.data || { items: [], types: [] });
       setError('');
     } catch (err: any) {
       setError(err.message || 'تعذّر بناء التقرير.');
@@ -1258,6 +1291,119 @@ const ReportsPage: React.FC = () => {
     </>
   );
 
+  const [openRaters, setOpenRaters] = useState<string | null>(null);
+
+  const viewContentViews = (
+    <>
+      <div className="grid">
+        <Kpi
+          label="إجمالي زيارات المحتوى"
+          value={n(contentViews.types.reduce((sum, row) => sum + row.views, 0))}
+        />
+        <Kpi
+          label="إجمالي وقت الاستخدام"
+          value={formatDuration(contentViews.items.reduce((sum, row) => sum + row.seconds, 0))}
+        />
+        <Kpi label="محتوى تمت زيارته" value={n(contentViews.items.length)} />
+        <Kpi
+          label="الحروف"
+          value={n(contentViews.types.find((row) => row.contentType === 'letter')?.views || 0)}
+          hint={formatDuration(
+            contentViews.items
+              .filter((row) => row.contentType === 'letter')
+              .reduce((sum, row) => sum + row.seconds, 0)
+          )}
+        />
+        <Kpi
+          label="الأعداد"
+          value={n(contentViews.types.find((row) => row.contentType === 'number')?.views || 0)}
+          hint={formatDuration(
+            contentViews.items
+              .filter((row) => row.contentType === 'number')
+              .reduce((sum, row) => sum + row.seconds, 0)
+          )}
+        />
+        <Kpi
+          label="التوعية"
+          value={n(contentViews.types.find((row) => row.contentType === 'awareness')?.views || 0)}
+          hint={formatDuration(
+            contentViews.items
+              .filter((row) => row.contentType === 'awareness')
+              .reduce((sum, row) => sum + row.seconds, 0)
+          )}
+        />
+      </div>
+
+      <div className="card" style={{ marginTop: 12 }}>
+        <h3>كل المحتوى — زيارات ووقت وتقييم</h3>
+        <Table
+          head={['المحتوى', 'النوع', 'الزيارات', 'المستخدمون', 'الوقت', 'متوسط التقييم', 'من قيّم']}
+          rows={contentViews.items.slice(0, 80).map((row) => {
+            const key = `${row.contentType}|${row.contentId}`;
+            return [
+              row.contentId.replace(/^en:/, '') + (row.contentId.startsWith('en:') ? ' (EN)' : ''),
+              row.contentType === 'letter' ? 'حرف' : row.contentType === 'number' ? 'عدد' : 'توعية',
+              n(row.views),
+              n(row.viewers),
+              formatDuration(row.seconds),
+              row.ratingsCount > 0 ? `${row.averageRating} / 5 (${n(row.ratingsCount)})` : '—',
+              row.raters.length > 0 ? (
+                <button
+                  key={`btn-${key}`}
+                  type="button"
+                  className="btn"
+                  onClick={() => setOpenRaters(openRaters === key ? null : key)}
+                >
+                  {openRaters === key ? 'إخفاء' : `عرض (${n(row.raters.length)})`}
+                </button>
+              ) : (
+                '—'
+              ),
+            ];
+          })}
+          empty="لا توجد زيارات محتوى في هذه الفترة بعد."
+        />
+        <p className="note">
+          الزيارات تُسجَّل عند فتح صفحة المحتوى، والوقت من نبضة كل 30 ثانية أثناء بقاء الصفحة مفتوحة.
+        </p>
+      </div>
+
+      {openRaters && (
+        <div className="card" style={{ marginTop: 12 }}>
+          <h3>
+            من قيّم:{' '}
+            {openRaters.split('|')[1].replace(/^en:/, '')}
+            {openRaters.split('|')[1].startsWith('en:') ? ' (EN)' : ''}
+          </h3>
+          <Table
+            head={['الاسم', 'الرقم الوطني', 'التقييم', 'التاريخ']}
+            rows={(contentViews.items.find(
+              (row) => `${row.contentType}|${row.contentId}` === openRaters
+            )?.raters || []).map((rater) => [
+              rater.name,
+              rater.nationalNumber || '—',
+              `${rater.rating} / 5`,
+              formatArabicDateTime(rater.at),
+            ])}
+            empty="لا توجد تقييمات."
+          />
+        </div>
+      )}
+
+      <div className="card" style={{ marginTop: 12 }}>
+        <h3>زيارات المحتوى حسب النوع</h3>
+        <Bars
+          rows={contentViews.types.map((row) => [
+            row.contentType === 'letter' ? 'الحروف' : row.contentType === 'number' ? 'الأعداد' : 'التوعية',
+            row.views,
+            `${n(row.views)} زيارة · ${n(row.viewers)} مستخدم`,
+          ])}
+          max={Math.max(...contentViews.types.map((row) => row.views), 1)}
+        />
+      </div>
+    </>
+  );
+
   const viewRatings = (
     <>
       <div className="grid">
@@ -1562,6 +1708,7 @@ const ReportsPage: React.FC = () => {
     fd: viewSchools,
     dir: viewDirectorates,
     co: viewCourses,
+    cv: viewContentViews,
     rt: viewRatings,
     fb: viewFeedback,
     us: viewUsers,

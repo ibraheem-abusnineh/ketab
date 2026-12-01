@@ -2,6 +2,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { numbersData, numbersOrder } from '../data/numbersData';
+import ContentRating from './ContentRating';
+import { useContentView } from '../hooks/useContentView';
+import { useContentTime } from '../hooks/useContentTime';
 import { NumberData, NumberPageType } from '../types';
 import {
   VideoSlot,
@@ -80,6 +83,8 @@ const NumbersWorksheet: React.FC = () => {
       : numbersOrder[0];
 
   const [selectedNumber, setSelectedNumber] = useState<number>(initial);
+  useContentView('number', selectedNumber);
+  useContentTime('number', selectedNumber);
   const [pageIdx, setPageIdx] = useState(0);
   const [completed, setCompleted] = useState(false);
   const [drawn, setDrawn] = useState(false);
@@ -193,6 +198,13 @@ const NumbersWorksheet: React.FC = () => {
   return (
     <div className="numbers-worksheet-container" dir="rtl">
       <div className="numbers-worksheet-header">
+        <div className="w-full flex justify-center">
+          <ContentRating
+            contentType="number"
+            contentId={String(selectedNumber)}
+            title="قيّم هذا الدرس"
+          />
+        </div>
             <button
               type="button"
               className="numbers-worksheet-home-btn"

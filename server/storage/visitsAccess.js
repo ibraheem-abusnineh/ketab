@@ -41,7 +41,7 @@ const { createRemoteAdapter } = require('./remoteAdapter');
  * from the legacy shape, but the meaning of each element is now
  * `{ nationalNumber, name, school, date, loginCount, pageViews, lastSeenAt }`.
  */
-const DEFAULT_VISITS_DATA = { totalVisits: 0, loginHistory: [], courseActivity: [], contentRatings: [] };
+const DEFAULT_VISITS_DATA = { totalVisits: 0, loginHistory: [], courseActivity: [], contentRatings: [], contentViews: [], contentDurations: [] };
 
 /**
  * Asia/Amman calendar day for a given instant. Accepts a `Date`
@@ -226,6 +226,97 @@ function setContentRating(visitsData, partial) {
   return fresh;
 }
 
+
+/** Ensure `visitsData.contentViews` exists (legacy files lack it). */
+function ensureContentViews(visitsData) {
+  if (!visitsData || typeof visitsData !== 'object') return [];
+  if (!Array.isArray(visitsData.contentViews)) visitsData.contentViews = [];
+  return visitsData.contentViews;
+}
+
+/**
+ * Count one view of a content item, aggregated per (day, type, id).
+ * `nationalNumber` is kept so views can be attributed to a user.
+ */
+function incrementContentView(visitsData, partial) {
+  const { contentType, contentId, date, nationalNumber, name, at } = partial || {};
+  if (!contentType || !CONTENT_TYPES.includes(contentType)) return null;
+  if (!contentId || !date) return null;
+
+  const views = ensureContentViews(visitsData);
+  const existing = views.find(
+    (row) => row && row.contentType === contentType && row.contentId === contentId && row.date === date
+  );
+  const voter = nationalNumber || 'anonymous';
+  if (existing) {
+    existing.views = (Number(existing.views) || 0) + 1;
+    existing.lastSeenAt = at || new Date().toISOString();
+    if (!Array.isArray(existing.viewers)) existing.viewers = [];
+    if (!existing.viewers.includes(voter)) existing.viewers.push(voter);
+    return existing;
+  }
+  const fresh = {
+    contentType,
+    contentId,
+    date,
+    views: 1,
+    viewers: [voter],
+    name: name || '',
+    lastSeenAt: at || new Date().toISOString(),
+  };
+  views.push(fresh);
+  return fresh;
+}
+
+
+/** Ensure `visitsData.contentDurations` exists (legacy files lack it). */
+function ensureContentDurations(visitsData) {
+  if (!visitsData || typeof visitsData !== 'object') return [];
+  if (!Array.isArray(visitsData.contentDurations)) visitsData.contentDurations = [];
+  return visitsData.contentDurations;
+}
+
+/**
+ * Accumulate time spent on one content item, per (user, day, type, id).
+ * `seconds` is capped by the caller (heartbeat payload).
+ */
+function incrementContentDuration(visitsData, partial) {
+  const { contentType, contentId, date, nationalNumber, name, seconds, at } = partial || {};
+  if (!contentType || !CONTENT_TYPES.includes(contentType)) return null;
+  if (!contentId || !date) return null;
+  const add = Math.round(Number(seconds) || 0);
+  if (add <= 0) return null;
+
+  const rows = ensureContentDurations(visitsData);
+  const voter = nationalNumber || 'anonymous';
+  const existing = rows.find(
+    (row) =>
+      row &&
+      row.contentType === contentType &&
+      row.contentId === contentId &&
+      row.date === date &&
+      row.voter === voter
+  );
+  if (existing) {
+    existing.seconds = (Number(existing.seconds) || 0) + add;
+    existing.lastSeenAt = at || new Date().toISOString();
+    if (name) existing.name = name;
+    return existing;
+  }
+  const fresh = {
+    voter,
+    nationalNumber: nationalNumber || '',
+    name: name || '',
+    contentType,
+    contentId,
+    date,
+    seconds: add,
+    lastSeenAt: at || new Date().toISOString(),
+  };
+  rows.push(fresh);
+  return fresh;
+}
+
 function defaultStore() {
   const baseDir = path.join(__dirname, '..', 'data');
   const local = createLocalAdapter({ baseDir });
@@ -282,6 +373,11 @@ function createVisitsAccess({ store: providedStore, storeFactory = defaultStore,
 
 module.exports = {
   COURSE_IDS,
+  CONTENT_TYPES,
+  incrementContentView,
+  incrementContentDuration,
+  ensureContentDurations,
+  ensureContentViews,
   CONTENT_TYPES,
   setContentRating,
   ensureContentRatings,

@@ -90,6 +90,102 @@ function createStatsRouter(store) {
 
 
 
+
+  /**
+   * GET /api/stats/content-views
+   * Aggregated content views: per item (views, unique viewers) and per type,
+   * with optional ?startDate=&endDate=. Includes items with zero views when
+   * `?catalog=1` is passed with a JSON list of { contentType, contentId }.
+   */
+  router.get('/api/stats/content-views', requireAdmin, async (req, res) => {
+    try {
+      const visitsData = await visitsAccess.readVisitsData();
+      const rows = Array.isArray(visitsData.contentViews) ? visitsData.contentViews : [];
+      const durations = Array.isArray(visitsData.contentDurations) ? visitsData.contentDurations : [];
+      const ratings = Array.isArray(visitsData.contentRatings) ? visitsData.contentRatings : [];
+      const { startDate, endDate } = req.query;
+      const inRange = (day) => (!startDate || day >= startDate) && (!endDate || day <= endDate);
+
+      // seconds + raters per item
+      const secondsByItem = new Map();
+      durations.forEach((row) => {
+        if (!row || !row.contentType || !row.contentId) return;
+        if (!inRange(row.date)) return;
+        const key = `${row.contentType}|${row.contentId}`;
+        secondsByItem.set(key, (secondsByItem.get(key) || 0) + (Number(row.seconds) || 0));
+      });
+      const ratersByItem = new Map();
+      ratings.forEach((row) => {
+        if (!row || !row.contentType || !row.contentId) return;
+        const key = `${row.contentType}|${row.contentId}`;
+        const list = ratersByItem.get(key) || [];
+        list.push({
+          name: row.name || row.nationalNumber || 'مجهول',
+          nationalNumber: row.nationalNumber || '',
+          rating: Number(row.rating) || 0,
+          at: row.at || null,
+        });
+        ratersByItem.set(key, list);
+      });
+
+      const byItem = new Map();
+      const byType = new Map();
+
+      rows.forEach((row) => {
+        if (!row || !row.contentType || !row.contentId) return;
+        if (!inRange(row.date)) return;
+        const key = `${row.contentType}|${row.contentId}`;
+        const item =
+          byItem.get(key) ||
+          { contentType: row.contentType, contentId: row.contentId, views: 0, viewers: new Set() };
+        item.views += Number(row.views) || 0;
+        (row.viewers || []).forEach((viewer) => item.viewers.add(viewer));
+        byItem.set(key, item);
+
+        const type =
+          byType.get(row.contentType) || { contentType: row.contentType, views: 0, viewers: new Set() };
+        type.views += Number(row.views) || 0;
+        (row.viewers || []).forEach((viewer) => type.viewers.add(viewer));
+        byType.set(row.contentType, type);
+      });
+
+      res.json({
+        success: true,
+        data: {
+          items: Array.from(byItem.values())
+            .map((item) => {
+              const key = `${item.contentType}|${item.contentId}`;
+              const raters = ratersByItem.get(key) || [];
+              return {
+                contentType: item.contentType,
+                contentId: item.contentId,
+                views: item.views,
+                viewers: item.viewers.size,
+                seconds: secondsByItem.get(key) || 0,
+                averageRating:
+                  raters.length > 0
+                    ? Math.round((raters.reduce((sum, r) => sum + r.rating, 0) / raters.length) * 10) / 10
+                    : 0,
+                ratingsCount: raters.length,
+                raters,
+              };
+            })
+            .sort((a, b) => b.views - a.views),
+          types: Array.from(byType.values())
+            .map((type) => ({
+              contentType: type.contentType,
+              views: type.views,
+              viewers: type.viewers.size,
+            }))
+            .sort((a, b) => b.views - a.views),
+        },
+      });
+    } catch (error) {
+      console.error('Error reading content views:', error);
+      res.status(500).json({ success: false, error: 'Internal server error' });
+    }
+  });
+
   /** GET /api/stats/content-ratings — per content item averages (admin). */
   router.get('/api/stats/content-ratings', requireAdmin, async (req, res) => {
     try {

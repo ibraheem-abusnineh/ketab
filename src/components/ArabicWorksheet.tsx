@@ -3,6 +3,8 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { DndProvider } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
 import ContentRating from './ContentRating';
+import { useContentView } from '../hooks/useContentView';
+import { useContentTime } from '../hooks/useContentTime';
 import { lettersData, lettersOrder, letterInfo } from '../data/lettersData';
 import VideoPopup from './VideoPopup';
 import { LetterSquare, MatchingWord, GestureBox, Vowel, SyllablePair } from '../types';
@@ -23,6 +25,8 @@ const ArabicWorksheet: React.FC = () => {
   const navigate = useNavigate();
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedLetter, setSelectedLetter] = useState(letter || lettersOrder[0]);
+  useContentView('letter', selectedLetter);
+  useContentTime('letter', selectedLetter);
   
   const [videoPopup, setVideoPopup] = useState<{ isOpen: boolean; videoUrl?: string; word?: string; isLocal?: boolean }>({
     isOpen: false

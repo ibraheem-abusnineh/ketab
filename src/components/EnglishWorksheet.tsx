@@ -4,6 +4,8 @@ import { DndProvider } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
 import { englishLettersData, englishLettersOrder } from '../data/englishLettersData';
 import ContentRating from './ContentRating';
+import { useContentView } from '../hooks/useContentView';
+import { useContentTime } from '../hooks/useContentTime';
 import { englishLetterInfo } from '../data/englishLetterInfo';
 import VideoPopup from './VideoPopup';
 import { LetterSquare, MatchingWord, GestureBox } from '../types';
@@ -24,6 +26,8 @@ const EnglishWorksheet: React.FC = () => {
   const navigate = useNavigate();
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedLetter, setSelectedLetter] = useState(letter || englishLettersOrder[0]);
+  useContentView('letter', `en:${selectedLetter}`);
+  useContentTime('letter', `en:${selectedLetter}`);
   const [videoPopup, setVideoPopup] = useState<{ isOpen: boolean; videoUrl?: string; word?: string; isLocal?: boolean }>({
     isOpen: false
   });

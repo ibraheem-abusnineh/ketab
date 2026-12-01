@@ -22,6 +22,9 @@ const {
   incrementPageViews,
   incrementCourseActivity,
   setContentRating,
+  incrementContentView,
+  incrementContentDuration,
+  CONTENT_TYPES,
   COURSE_IDS,
   asiaAmmanDate,
 } = require('../storage/visitsAccess');
@@ -116,6 +119,72 @@ function createTrackingRouter(store) {
     }
   });
 
+
+
+  // POST /api/track-content — count one view of a content item (public).
+  // Body: { contentType: 'letter'|'number'|'awareness', contentId, nationalNumber?, name? }
+  router.post('/api/track-content', async (req, res, next) => {
+    try {
+      const body = req.body || {};
+      const visitsData = await visitsAccess.readVisitsData();
+      const now = new Date();
+      const record = incrementContentView(visitsData, {
+        contentType: String(body.contentType || '').toLowerCase(),
+        contentId: String(body.contentId || '').trim(),
+        date: asiaAmmanDate(now),
+        nationalNumber: String(body.nationalNumber || '').trim(),
+        name: body.name || '',
+        at: now.toISOString(),
+      });
+
+      if (!record) {
+        return res.status(400).json({
+          success: false,
+          error: 'Invalid content view payload (contentType and contentId are required)',
+        });
+      }
+      if (await visitsAccess.writeVisitsData(visitsData, strictFromQuery(req))) {
+        return res.json({ success: true, views: record.views });
+      }
+      return res.status(500).json({ success: false, error: 'Failed to save the content view' });
+    } catch (error) {
+      if (error instanceof StrictRemoteWriteError) return next(error);
+      console.error('Error tracking content view:', error);
+      return res.status(500).json({ success: false, error: 'Internal server error' });
+    }
+  });
+
+
+  // POST /api/track-content-time — time spent on one content item (public).
+  // Body: { contentType, contentId, seconds, nationalNumber?, name? }
+  router.post('/api/track-content-time', async (req, res, next) => {
+    try {
+      const body = req.body || {};
+      const seconds = Math.max(0, Math.min(120, Number(body.seconds) || 0));
+      const visitsData = await visitsAccess.readVisitsData();
+      const now = new Date();
+      const record = incrementContentDuration(visitsData, {
+        contentType: String(body.contentType || '').toLowerCase(),
+        contentId: String(body.contentId || '').trim(),
+        date: asiaAmmanDate(now),
+        nationalNumber: String(body.nationalNumber || '').trim(),
+        name: body.name || '',
+        seconds,
+        at: now.toISOString(),
+      });
+      if (!record) {
+        return res.status(400).json({ success: false, error: 'Invalid content time payload' });
+      }
+      if (await visitsAccess.writeVisitsData(visitsData, strictFromQuery(req))) {
+        return res.json({ success: true, seconds: record.seconds });
+      }
+      return res.status(500).json({ success: false, error: 'Failed to save the content time' });
+    } catch (error) {
+      if (error instanceof StrictRemoteWriteError) return next(error);
+      console.error('Error tracking content time:', error);
+      return res.status(500).json({ success: false, error: 'Internal server error' });
+    }
+  });
 
   // POST /api/content-rating — 1–5 star rating for one content item (public).
   // Body: { nationalNumber?, name?, contentType, contentId, rating }

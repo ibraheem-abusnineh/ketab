@@ -12,7 +12,7 @@
  * empty day-record list per `(nationalNumber, date)`. See
  * `server/storage/visitsAccess.js` for the canonical helper functions.
  */
-const DEFAULT_VISITS_DATA = { totalVisits: 0, loginHistory: [], courseActivity: [], contentRatings: [] };
+const DEFAULT_VISITS_DATA = { totalVisits: 0, loginHistory: [], courseActivity: [], contentRatings: [], contentViews: [], contentDurations: [] };
 const DEFAULT_NOTIFICATIONS = [];
 
 module.exports = {
