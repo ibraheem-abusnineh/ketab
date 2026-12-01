@@ -393,6 +393,13 @@ interface ContentViewRater {
   at: string | null;
 }
 
+interface ContentViewUser {
+  nationalNumber: string;
+  name: string;
+  views: number;
+  seconds: number;
+}
+
 interface ContentViewItem {
   contentType: string;
   contentId: string;
@@ -402,6 +409,7 @@ interface ContentViewItem {
   averageRating: number;
   ratingsCount: number;
   raters: ContentViewRater[];
+  users: ContentViewUser[];
 }
 
 interface ContentViewType {
@@ -462,6 +470,8 @@ const ReportsPage: React.FC = () => {
   const [rawSchools, setSchools] = useState<SchoolReport[]>([]);
   const [rawUsers, setUsers] = useState<UserReport[]>([]);
   const [rawDirectory, setDirectory] = useState<DirectoryUser[]>([]);
+  /** Full roster including internal & guest accounts — used to name tracked content viewers/raters. */
+  const [fullRoster, setFullRoster] = useState<DirectoryUser[]>([]);
   const [rawDaily, setDaily] = useState<DailyPoint[]>([]);
   const [rawEvents, setEvents] = useState<VisitsResponse['visits']>([]);
   const [courseStats, setCourseStats] = useState<{ courses: CourseStat[]; rows: CourseRow[] }>({
@@ -527,6 +537,7 @@ const ReportsPage: React.FC = () => {
       setUsers(userData.data || []);
       setDaily(timeData.data?.daily || []);
       setEvents(visitsData.visits || []);
+      setFullRoster(usersData.users || []);
       setDirectory((usersData.users || []).filter((user: DirectoryUser) => !isInternalUser(user)));
       setNotifications(notificationsData.notifications || []);
       setCourseStats(courseData.data || { courses: [], rows: [] });
@@ -1280,7 +1291,68 @@ const ReportsPage: React.FC = () => {
     </>
   );
 
+  /** Look a tracked viewer/rater up in the full roster (guests included). */
+  const findByNumber = useCallback(
+    (nationalNumber: string): DirectoryUser | undefined => {
+      if (!nationalNumber) return undefined;
+      return (
+        fullRoster.find((entry) => entry.nationalNumber === nationalNumber) ||
+        directory.find((entry) => entry.nationalNumber === nationalNumber)
+      );
+    },
+    [directory, fullRoster]
+  );
+
+  /** Per-user totals inside each content type (letters / numbers / awareness). */
+  const typeUserRows = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        contentType: string;
+        nationalNumber: string;
+        name: string;
+        views: number;
+        seconds: number;
+      }
+    >();
+
+    contentViews.items.forEach((item) => {
+      (item.users || []).forEach((user) => {
+        const key = `${item.contentType}|${user.nationalNumber || user.name}`;
+        const agg =
+          map.get(key) ||
+          {
+            contentType: item.contentType,
+            nationalNumber: user.nationalNumber || '',
+            name: user.name || '',
+            views: 0,
+            seconds: 0,
+          };
+        agg.views += user.views;
+        agg.seconds += user.seconds;
+        if (user.name) agg.name = user.name;
+        map.set(key, agg);
+      });
+    });
+
+    return Array.from(map.values())
+      .map((row) => {
+        const profile = findByNumber(row.nationalNumber);
+        const isGuest = !row.nationalNumber || row.nationalNumber === 'anonymous';
+        return {
+          ...row,
+          name: isGuest ? 'زائر غير مسجّل' : row.name || profile?.name || 'مستخدم',
+          phone: profile?.phone || '',
+          school: profile?.school || '',
+          directorate: profile?.directorate || '',
+        };
+      })
+      .sort((a, b) => b.seconds - a.seconds || b.views - a.views);
+  }, [contentViews.items, directory, findByNumber]);
+
   const [openRaters, setOpenRaters] = useState<string | null>(null);
+  const [openUsers, setOpenUsers] = useState<string | null>(null);
+  const [userType, setUserType] = useState<'letter' | 'number' | 'awareness'>('letter');
 
   const viewContentViews = (
     <>
@@ -1353,7 +1425,21 @@ const ReportsPage: React.FC = () => {
               row.contentId.replace(/^en:/, '') + (row.contentId.startsWith('en:') ? ' (EN)' : ''),
               row.contentType === 'letter' ? 'حرف' : row.contentType === 'number' ? 'عدد' : 'توعية',
               n(row.views),
-              n(row.viewers),
+              row.users.length > 0 ? (
+                <button
+                  key={`u-${key}`}
+                  type="button"
+                  className="btn"
+                  onClick={() => {
+                    setOpenUsers(openUsers === key ? null : key);
+                    setOpenRaters(null);
+                  }}
+                >
+                  {openUsers === key ? 'إخفاء' : `${n(row.viewers)} — عرض`}
+                </button>
+              ) : (
+                n(row.viewers)
+              ),
               formatDuration(row.seconds),
               row.ratingsCount > 0 ? `${row.averageRating} / 5 (${n(row.ratingsCount)})` : '—',
               row.raters.length > 0 ? (
@@ -1385,12 +1471,13 @@ const ReportsPage: React.FC = () => {
             {openRaters.split('|')[1].startsWith('en:') ? ' (EN)' : ''}
           </h3>
           <Table
-            head={['الاسم', 'الرقم الوطني', 'التقييم', 'التاريخ']}
+            head={['الاسم', 'الرقم الوطني', 'الهاتف', 'التقييم', 'التاريخ']}
             rows={(contentViews.items.find(
               (row) => `${row.contentType}|${row.contentId}` === openRaters
             )?.raters || []).map((rater) => [
               rater.name,
               rater.nationalNumber || '—',
+              findByNumber(rater.nationalNumber)?.phone || '—',
               `${rater.rating} / 5`,
               formatArabicDateTime(rater.at),
             ])}
@@ -1398,6 +1485,87 @@ const ReportsPage: React.FC = () => {
           />
         </div>
       )}
+
+      {openUsers && (
+        <div className="card" style={{ marginTop: 12 }}>
+          <h3>
+            من دخل:{' '}
+            {openUsers.split('|')[1].replace(/^en:/, '')}
+            {openUsers.split('|')[1].startsWith('en:') ? ' (EN)' : ''}
+          </h3>
+          <Table
+            head={['الاسم', 'الرقم الوطني', 'الهاتف', 'المدرسة', 'المديرية', 'الزيارات', 'الوقت']}
+            rows={(contentViews.items.find(
+              (row) => `${row.contentType}|${row.contentId}` === openUsers
+            )?.users || []).map((user) => {
+              const profile = findByNumber(user.nationalNumber);
+              const isGuest = !user.nationalNumber || user.nationalNumber === 'anonymous';
+              return [
+                isGuest ? 'زائر غير مسجّل' : user.name || profile?.name || 'مستخدم',
+                isGuest ? '—' : user.nationalNumber || '—',
+                profile?.phone || '—',
+                profile?.school || '—',
+                profile?.directorate || '—',
+                n(user.views),
+                formatDuration(user.seconds),
+              ];
+            })}
+            empty="لا يوجد مستخدمون مسجّلون لهذا المحتوى."
+          />
+          <p className="note">
+            الوقت يُجمَع من نبضة كل 30 ثانية أثناء بقاء الصفحة مفتوحة، ويُحتسب لكل مستخدم على حدة.
+          </p>
+        </div>
+      )}
+
+      <div className="card" style={{ marginTop: 12 }}>
+        <h3>الوقت لكل مستخدم حسب النوع</h3>
+        <div className="tabs" style={{ marginBottom: 10 }}>
+          {([
+            ['letter', 'الحروف'],
+            ['number', 'الأعداد'],
+            ['awareness', 'التوعية'],
+          ] as const).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              className={userType === value ? 'active' : ''}
+              onClick={() => setUserType(value)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <Table
+          head={[
+            'الاسم',
+            'الرقم الوطني',
+            'الهاتف',
+            'المدرسة',
+            'المديرية',
+            'الزيارات',
+            'الوقت',
+            'متوسط الوقت للزيارة',
+          ]}
+          rows={typeUserRows
+            .filter((row) => (row.contentType || 'letter') === userType)
+            .map((row) => [
+              row.name || 'مستخدم',
+              row.nationalNumber || '—',
+              row.phone || '—',
+              row.school || '—',
+              row.directorate || '—',
+              n(row.views),
+              formatDuration(row.seconds),
+              formatDuration(row.views > 0 ? row.seconds / row.views : 0),
+            ])}
+          empty="لا توجد زيارات لهذا النوع في هذه الفترة."
+        />
+        <p className="note">
+          مجموع الوقت لكل مستخدم داخل النوع المختار، مرتّبًا من الأطول مدةً. اضغط «عرض» في جدول
+          المحتوى أعلاه لمعرفة أي محتوى بالضبط استخدمه المستخدم.
+        </p>
+      </div>
 
       <div className="card" style={{ marginTop: 12 }}>
         <h3>زيارات المحتوى حسب النوع</h3>

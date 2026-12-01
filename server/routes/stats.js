@@ -106,13 +106,29 @@ function createStatsRouter(store) {
       const { startDate, endDate } = req.query;
       const inRange = (day) => (!startDate || day >= startDate) && (!endDate || day <= endDate);
 
-      // seconds + raters per item
+      // seconds + raters per item, and a per-user breakdown for the drill-down
       const secondsByItem = new Map();
+      const usersByItem = new Map();
+      const pushUser = (key, nationalNumber, name) => {
+        if (!nationalNumber && !name) return;
+        const list = usersByItem.get(key) || [];
+        let entry = list.find((u) => u.nationalNumber === nationalNumber);
+        if (!entry) {
+          entry = { nationalNumber: nationalNumber || '', name: name || '', views: 0, seconds: 0 };
+          list.push(entry);
+        }
+        if (name) entry.name = name;
+        usersByItem.set(key, list);
+        return entry;
+      };
+
       durations.forEach((row) => {
         if (!row || !row.contentType || !row.contentId) return;
         if (!inRange(row.date)) return;
         const key = `${row.contentType}|${row.contentId}`;
         secondsByItem.set(key, (secondsByItem.get(key) || 0) + (Number(row.seconds) || 0));
+        const entry = pushUser(key, row.nationalNumber || row.voter || '', row.name || '');
+        if (entry) entry.seconds += Number(row.seconds) || 0;
       });
       const ratersByItem = new Map();
       ratings.forEach((row) => {
@@ -140,6 +156,11 @@ function createStatsRouter(store) {
           { contentType: row.contentType, contentId: row.contentId, views: 0, viewers: new Set() };
         item.views += Number(row.views) || 0;
         (row.viewers || []).forEach((viewer) => item.viewers.add(viewer));
+        // per-user view counter (viewers are national numbers)
+        (row.viewers || []).forEach((viewer) => {
+          const entry = pushUser(key, viewer, '');
+          if (entry) entry.views += 1;
+        });
         byItem.set(key, item);
 
         const type =
@@ -168,6 +189,9 @@ function createStatsRouter(store) {
                     : 0,
                 ratingsCount: raters.length,
                 raters,
+                users: (usersByItem.get(key) || []).sort(
+                  (a, b) => b.seconds - a.seconds || b.views - a.views
+                ),
               };
             })
             .sort((a, b) => b.views - a.views),
