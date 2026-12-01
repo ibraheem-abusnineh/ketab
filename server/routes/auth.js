@@ -27,6 +27,8 @@ const { createUsersAccess } = require('../storage/usersAccess');
 const {
   createVisitsAccess,
   incrementLoginCount,
+  incrementCourseActivity,
+  COURSE_IDS,
   asiaAmmanDate,
 } = require('../storage/visitsAccess');
 
@@ -87,6 +89,18 @@ function createAuthRouter(store) {
         date: asiaAmmanDate(now),
         at: now.toISOString(),
       });
+      const loginCourse = String((req.body || {}).course || '').toLowerCase();
+      if (COURSE_IDS.includes(loginCourse)) {
+        incrementCourseActivity(visitsData, {
+          nationalNumber: guestUser.nationalNumber,
+          name: guestUser.name,
+          school: guestUser.school || '',
+          date: asiaAmmanDate(now),
+          course: loginCourse,
+          logins: 1,
+          at: now.toISOString(),
+        });
+      }
       await visitsAccess.writeVisitsData(visitsData);
 
       return res.json({
@@ -132,6 +146,18 @@ function createAuthRouter(store) {
         date: asiaAmmanDate(now),
         at: now.toISOString(),
       });
+      const loginCourse = String((req.body || {}).course || '').toLowerCase();
+      if (COURSE_IDS.includes(loginCourse)) {
+        incrementCourseActivity(visitsData, {
+          nationalNumber: user.nationalNumber,
+          name: user.name,
+          school: user.school || '',
+          date: asiaAmmanDate(now),
+          course: loginCourse,
+          logins: 1,
+          at: now.toISOString(),
+        });
+      }
       await visitsAccess.writeVisitsData(visitsData);
 
       return res.json({

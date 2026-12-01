@@ -5,6 +5,7 @@ import { useCourseAvailability } from '../context/CourseAvailabilityContext';
 import { getAuthState } from '../utils/auth';
 import { useCourseState } from '../utils/courseState';
 import CourseTabRow from './CourseTabRow';
+import ContentRating from './ContentRating';
 
 const AWARENESS_VIDEOS = [
   { src: '/awareness/focus-on-road.mp4', titleEn: 'Focus on the Road', titleAr: 'ركّز على الطريق' },
@@ -90,6 +91,11 @@ const AwarenessIndex: React.FC = () => {
           متصفحك لا يدعم تشغيل الفيديو.
         </video>
       </div>
+      <ContentRating
+        contentType="awareness"
+        contentId={active.src}
+        title={isEnglish ? 'Rate this video' : 'قيّم هذا الفيديو'}
+      />
       <div className="flex flex-wrap justify-center gap-2">
         {AWARENESS_VIDEOS.map((v, i) => (
           <button

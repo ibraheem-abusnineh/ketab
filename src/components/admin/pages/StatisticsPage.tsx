@@ -18,14 +18,12 @@ import {
   PageHeader,
   formatDateTime,
   formatNumber,
-  roleLabel,
 } from '../ui';
 import ChartFrame from '../charts/ChartFrame';
 import LineChart from '../charts/LineChart';
 import ColumnChart from '../charts/ColumnChart';
 import BarChart from '../charts/BarChart';
 import DonutChart from '../charts/DonutChart';
-import Sparkline from '../charts/Sparkline';
 import Icon from '../Icons';
 
 type PeriodType = 'all' | 'day' | 'week' | 'month' | 'custom';
@@ -185,7 +183,6 @@ const StatisticsPage: React.FC = () => {
 
   const avgPerDay = daily.length > 0 ? Math.round(filteredCount / daily.length) : 0;
   const lineData = daily.map((point) => ({ label: point.day, value: point.count }));
-  const sparkValues = daily.slice(-14).map((point) => point.count);
 
   const fullDay = useMemo(() => {
     const counts = new Map<number, number>();
@@ -195,14 +192,6 @@ const StatisticsPage: React.FC = () => {
       value: counts.get(hour) || 0,
     }));
   }, [hourly]);
-
-  const roleCounts = useMemo(() => {
-    const counts = new Map<string, number>();
-    directory.forEach((user) => counts.set(user.role, (counts.get(user.role) || 0) + 1));
-    return Array.from(counts.entries())
-      .map(([role, value]) => ({ label: roleLabel(role), value }))
-      .sort((a, b) => b.value - a.value);
-  }, [directory]);
 
   const recent = useMemo(
     () =>
@@ -311,27 +300,10 @@ const StatisticsPage: React.FC = () => {
       </div>
 
       <div className="kpi-grid">
-        <Kpi
-          label={`عمليات الدخول · ${periodLabel}`}
-          value={formatNumber(filteredCount)}
-          hint={`${formatNumber(totalVisits)} في كل الفترات`}
-        />
-        <Kpi
-          label="المدارس في الفترة"
-          value={formatNumber(schools.length)}
-          hint={schools[0] ? `الأكثر نشاطًا: ${schools[0].school}` : 'لا يوجد نشاط مدرسي'}
-        />
-        <Kpi
-          label="المستخدمون النشطون"
-          value={formatNumber(userHistory.length)}
-          hint={userHistory[0] ? `الأكثر نشاطًا: ${userHistory[0].name}` : 'لا يوجد نشاط'}
-        />
-        <Kpi
-          label="متوسط الدخول اليومي"
-          value={formatNumber(avgPerDay)}
-          hint={`خلال ${daily.length} يومًا`}
-          spark={<Sparkline values={sparkValues} width={106} height={30} />}
-        />
+        <Kpi label="إجمالي عمليات الدخول" value={formatNumber(filteredCount)} />
+        <Kpi label="المدارس في الفترة" value={formatNumber(schools.length)} />
+        <Kpi label="المستخدمون النشطون" value={formatNumber(userHistory.length)} />
+        <Kpi label="متوسط الدخول اليومي" value={formatNumber(avgPerDay)} />
       </div>
 
       <div className="chart-grid">
@@ -375,10 +347,20 @@ const StatisticsPage: React.FC = () => {
 
         <ChartFrame
           className="a-col-5"
-          title="المستخدمون حسب النوع"
-          subtitle={`الدليل الكامل · ${formatNumber(directory.length)} حسابًا (الحسابات الضيفية تُسجَّل بمدرسة «زيارة عامة»)`}
+          title="عدد المستخدمين للمنصة"
         >
-          <BarChart data={roleCounts} valueLabel="حسابات" highlightTop={false} />
+          <BarChart
+            data={[
+              {
+                label: 'الحسابات المسجّلة',
+                value: directory.filter(
+                  (user) => !/^GUEST_/.test(user.nationalNumber) && user.role !== 'guest'
+                ).length,
+              },
+            ]}
+            valueLabel="حسابات"
+            highlightTop={false}
+          />
         </ChartFrame>
 
         <ChartFrame

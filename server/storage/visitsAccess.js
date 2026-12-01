@@ -41,7 +41,7 @@ const { createRemoteAdapter } = require('./remoteAdapter');
  * from the legacy shape, but the meaning of each element is now
  * `{ nationalNumber, name, school, date, loginCount, pageViews, lastSeenAt }`.
  */
-const DEFAULT_VISITS_DATA = { totalVisits: 0, loginHistory: [] };
+const DEFAULT_VISITS_DATA = { totalVisits: 0, loginHistory: [], courseActivity: [], contentRatings: [] };
 
 /**
  * Asia/Amman calendar day for a given instant. Accepts a `Date`
@@ -112,6 +112,120 @@ function incrementPageViews(visitsData, partial) {
   return record;
 }
 
+
+/** Courses that can be tracked. */
+const COURSE_IDS = ['arabic', 'english', 'math', 'awareness'];
+
+/** Ensure `visitsData.courseActivity` exists (legacy files lack it). */
+function ensureCourseActivity(visitsData) {
+  if (!visitsData || typeof visitsData !== 'object') return [];
+  if (!Array.isArray(visitsData.courseActivity)) visitsData.courseActivity = [];
+  return visitsData.courseActivity;
+}
+
+/**
+ * Find-or-create the course record for `(nationalNumber, date, course)`.
+ * Mutates `visitsData` only when the record is missing.
+ */
+function findOrCreateCourseRecord(visitsData, partial) {
+  const { nationalNumber, name, school, date, course, at } = partial || {};
+  const records = ensureCourseActivity(visitsData);
+  const existing = records.find(
+    (r) => r && r.nationalNumber === nationalNumber && r.date === date && r.course === course
+  );
+  if (existing) return existing;
+  const fresh = {
+    nationalNumber,
+    name: name || '',
+    school: school || '',
+    date,
+    course,
+    logins: 0,
+    seconds: 0,
+    lastSeenAt: at || new Date().toISOString(),
+  };
+  records.push(fresh);
+  return fresh;
+}
+
+/**
+ * Record course usage: `logins` (one per login on that course) and
+ * `seconds` (heartbeat time). Returns the record, or null when the
+ * input is invalid.
+ */
+function incrementCourseActivity(visitsData, partial) {
+  const { nationalNumber, name, school, date, course, seconds, logins, at } = partial || {};
+  if (!nationalNumber || !date || !COURSE_IDS.includes(course)) return null;
+  const addSeconds = Number(seconds) || 0;
+  const addLogins = Number(logins) || 0;
+  if (addSeconds <= 0 && addLogins <= 0) return null;
+
+  const record = findOrCreateCourseRecord(visitsData, {
+    nationalNumber,
+    name,
+    school,
+    date,
+    course,
+    at,
+  });
+  record.logins = (Number(record.logins) || 0) + addLogins;
+  record.seconds = (Number(record.seconds) || 0) + addSeconds;
+  if (name) record.name = name;
+  if (school) record.school = school;
+  record.lastSeenAt = at || new Date().toISOString();
+  return record;
+}
+
+
+/** Content kinds that can be rated. */
+const CONTENT_TYPES = ['letter', 'number', 'awareness'];
+
+/**
+ * Ensure `visitsData.contentRatings` exists (legacy files lack it).
+ * One vote per (user, contentType, contentId) — re-rating overwrites.
+ */
+function ensureContentRatings(visitsData) {
+  if (!visitsData || typeof visitsData !== 'object') return [];
+  if (!Array.isArray(visitsData.contentRatings)) visitsData.contentRatings = [];
+  return visitsData.contentRatings;
+}
+
+/**
+ * Record one content rating (1–5). Re-rating the same content by the same
+ * user replaces the previous value instead of stacking votes.
+ */
+function setContentRating(visitsData, partial) {
+  const { nationalNumber, name, contentType, contentId, rating, at } = partial || {};
+  const stars = Number(rating);
+  if (!contentType || !CONTENT_TYPES.includes(contentType)) return null;
+  if (!contentId) return null;
+  if (!Number.isFinite(stars) || stars < 1 || stars > 5) return null;
+
+  const votes = ensureContentRatings(visitsData);
+  const voter = nationalNumber || 'anonymous';
+  const existing = votes.find(
+    (vote) =>
+      vote && vote.voter === voter && vote.contentType === contentType && vote.contentId === contentId
+  );
+  if (existing) {
+    existing.rating = Math.round(stars);
+    existing.at = at || new Date().toISOString();
+    if (name) existing.name = name;
+    return existing;
+  }
+  const fresh = {
+    voter,
+    nationalNumber: nationalNumber || '',
+    name: name || '',
+    contentType,
+    contentId,
+    rating: Math.round(stars),
+    at: at || new Date().toISOString(),
+  };
+  votes.push(fresh);
+  return fresh;
+}
+
 function defaultStore() {
   const baseDir = path.join(__dirname, '..', 'data');
   const local = createLocalAdapter({ baseDir });
@@ -167,6 +281,12 @@ function createVisitsAccess({ store: providedStore, storeFactory = defaultStore,
 }
 
 module.exports = {
+  COURSE_IDS,
+  CONTENT_TYPES,
+  setContentRating,
+  ensureContentRatings,
+  incrementCourseActivity,
+  ensureCourseActivity,
   createVisitsAccess,
   DEFAULT_VISITS_DATA,
   findOrCreateDayRecord,

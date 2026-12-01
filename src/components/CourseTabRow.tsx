@@ -27,12 +27,14 @@ interface CourseTabRowProps {
   forceArabic?: boolean;
 }
 
+/* Same tab language as the admin Reports tabs: maroon when active,
+   white with a hairline border when not. */
 const BTN_BASE =
-  'py-[15px] px-[12px] min-w-[220px] text-center border-2 border-[#84333c] rounded-lg text-sm cursor-pointer transition-all duration-200 active:translate-y-px';
-const BTN_ACTIVE = 'bg-[#84333c] text-white';
-const BTN_INACTIVE = 'bg-white text-[#333] hover:bg-[#84333c] hover:text-white';
+  'py-[13px] px-[18px] min-w-[200px] text-center border border-[#84333c] rounded-[10px] text-[15px] font-semibold cursor-pointer transition-all duration-200 active:translate-y-px';
+const BTN_ACTIVE = 'bg-[#84333c] text-white shadow-[0_2px_8px_rgba(132,51,60,0.28)]';
+const BTN_INACTIVE = 'bg-white text-[#5a2428] hover:bg-[#f3e8eb] hover:text-[#84333c]';
 const BTN_LOCKED =
-  'opacity-60 cursor-not-allowed relative hover:bg-gray-100 hover:text-[#666] hover:border-[#ccc] hover:transform-none';
+  'opacity-55 cursor-not-allowed hover:bg-white hover:text-[#5a2428] hover:transform-none';
 
 /**
  * The one course-tab row shared by the letters, numbers, and awareness pages

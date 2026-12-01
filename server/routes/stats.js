@@ -88,6 +88,111 @@ function createStatsRouter(store) {
     }
   });
 
+
+
+  /** GET /api/stats/content-ratings — per content item averages (admin). */
+  router.get('/api/stats/content-ratings', requireAdmin, async (req, res) => {
+    try {
+      const visitsData = await visitsAccess.readVisitsData();
+      const votes = Array.isArray(visitsData.contentRatings) ? visitsData.contentRatings : [];
+      const summary = new Map();
+      votes.forEach((vote) => {
+        if (!vote || !vote.contentType || !vote.contentId) return;
+        const key = `${vote.contentType}|${vote.contentId}`;
+        const row =
+          summary.get(key) ||
+          { contentType: vote.contentType, contentId: vote.contentId, votes: 0, total: 0 };
+        row.votes += 1;
+        row.total += Number(vote.rating) || 0;
+        summary.set(key, row);
+      });
+      res.json({
+        success: true,
+        data: Array.from(summary.values())
+          .map((row) => ({
+            contentType: row.contentType,
+            contentId: row.contentId,
+            votes: row.votes,
+            average: row.votes > 0 ? Math.round((row.total / row.votes) * 10) / 10 : 0,
+          }))
+          .sort((a, b) => b.average - a.average || b.votes - a.votes),
+      });
+    } catch (error) {
+      console.error('Error reading content ratings:', error);
+      res.status(500).json({ success: false, error: 'Internal server error' });
+    }
+  });
+
+  /**
+   * GET /api/stats/course-activity
+   * Aggregates the per-(user, day, course) courseActivity records:
+   *   courses: [{ course, logins, seconds, users }]
+   *   rows:    [{ nationalNumber, name, school, course, logins, seconds, lastSeenAt }]
+   * Optional ?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD.
+   */
+  router.get('/api/stats/course-activity', requireAdmin, async (req, res) => {
+    try {
+      const visitsData = await visitsAccess.readVisitsData();
+      const records = Array.isArray(visitsData.courseActivity) ? visitsData.courseActivity : [];
+      const { startDate, endDate } = req.query;
+      const inRange = (day) =>
+        (!startDate || day >= startDate) && (!endDate || day <= endDate);
+
+      const byCourse = new Map();
+      const byUserCourse = new Map();
+
+      records.forEach((record) => {
+        if (!record || !record.course || !record.nationalNumber) return;
+        if (!inRange(record.date)) return;
+
+        const course = byCourse.get(record.course) || {
+          course: record.course,
+          logins: 0,
+          seconds: 0,
+          users: new Set(),
+        };
+        course.logins += Number(record.logins) || 0;
+        course.seconds += Number(record.seconds) || 0;
+        course.users.add(record.nationalNumber);
+        byCourse.set(record.course, course);
+
+        const key = `${record.nationalNumber}|${record.course}`;
+        const row = byUserCourse.get(key) || {
+          nationalNumber: record.nationalNumber,
+          name: record.name || '',
+          school: record.school || '',
+          course: record.course,
+          logins: 0,
+          seconds: 0,
+          lastSeenAt: null,
+        };
+        row.logins += Number(record.logins) || 0;
+        row.seconds += Number(record.seconds) || 0;
+        if (record.lastSeenAt && (!row.lastSeenAt || record.lastSeenAt > row.lastSeenAt)) {
+          row.lastSeenAt = record.lastSeenAt;
+        }
+        if (record.name) row.name = record.name;
+        if (record.school) row.school = record.school;
+        byUserCourse.set(key, row);
+      });
+
+      res.json({
+        success: true,
+        data: {
+          courses: Array.from(byCourse.values())
+            .map((course) => ({ ...course, users: course.users.size }))
+            .sort((a, b) => b.seconds - a.seconds),
+          rows: Array.from(byUserCourse.values()).sort(
+            (a, b) => b.seconds - a.seconds || b.logins - a.logins
+          ),
+        },
+      });
+    } catch (error) {
+      console.error('Error reading course activity:', error);
+      res.status(500).json({ success: false, error: 'Internal server error' });
+    }
+  });
+
   router.get('/api/stats/visits', requireAdmin, async (req, res) => {
     try {
       const visitsData = await visitsAccess.readVisitsData();

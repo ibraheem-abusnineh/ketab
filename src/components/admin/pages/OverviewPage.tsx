@@ -156,7 +156,7 @@ const OverviewPage: React.FC<OverviewPageProps> = ({
                 </span>
               </div>
               <div className="hero-logins__hint">
-                كل رقم هنا مقياس مستقل؛ لا تُجمع مع بعضها.
+                كل رقم هنا مقياس مستقل (بدون تكرار)؛ لا تُجمع مع بعضها.
               </div>
             </div>
             <div className="admin-live">

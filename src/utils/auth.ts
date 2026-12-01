@@ -98,7 +98,7 @@ export async function loginWithNationalNumber(nationalNumber: string): Promise<b
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ nationalNumber }),
+      body: JSON.stringify({ nationalNumber, course: localStorage.getItem('currentCourse') || 'arabic' }),
     });
 
     const data = await response.json();
@@ -134,7 +134,11 @@ export async function loginAsGuest(fullName: string, phoneNumber: string): Promi
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ fullName: trimmedName, phoneNumber: trimmedPhone }),
+      body: JSON.stringify({
+          fullName: trimmedName,
+          phoneNumber: trimmedPhone,
+          course: localStorage.getItem('currentCourse') || 'arabic',
+        }),
     });
     const data = await response.json();
     if (!data.success || !data.user) {

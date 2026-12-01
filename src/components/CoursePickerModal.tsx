@@ -41,7 +41,7 @@ const CoursePickerModal: React.FC<Props> = ({ open, userName, onPick }) => {
             onClick={() => onPick('awareness')}
             aria-label="توعية"
           >
-            <span className="course-picker-icon" aria-hidden="true">📢</span>
+            <span className="course-picker-word" aria-hidden="true">توعية</span>
             <span className="course-picker-label">توعية</span>
           </button>
 

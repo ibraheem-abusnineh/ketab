@@ -39,16 +39,16 @@ interface DirectoryUser {
 }
 
 type Role = 'ex' | 'ad';
-type TabId = 'ov' | 'fd' | 'dir' | 'fb' | 'us' | 'lg' | 'dq' | 'ch' | 'rc';
+type TabId = 'ov' | 'fd' | 'dir' | 'co' | 'rt' | 'fb' | 'us' | 'lg' | 'dq' | 'ch' | 'rc';
 
 const MAROON = '#8B2F3C';
-const YELLOW = '#d9b800';
-const DONUT_COLORS = [MAROON, YELLOW, '#c98a93', '#7a6a6d', '#3f6b55', '#3d617e'];
 
 const TAB_LABELS: Record<TabId, string> = {
   ov: 'نظرة عامة',
   fd: 'المدارس',
   dir: 'المديريات',
+  co: 'المقررات',
+  rt: 'تقييم المحتوى',
   fb: 'الملاحظات والاستفسارات',
   us: 'المستخدمون',
   lg: 'سجل الدخول',
@@ -58,7 +58,7 @@ const TAB_LABELS: Record<TabId, string> = {
 };
 
 const TABS: Record<Role, TabId[]> = {
-  ex: ['ov', 'fd', 'dir', 'fb'],
+  ex: ['ov', 'fd', 'dir', 'co', 'rt', 'fb'],
   ad: ['us', 'lg', 'dq', 'ch', 'rc'],
 };
 
@@ -313,72 +313,6 @@ const DualLine: React.FC<{ a: number[]; b: number[]; labels: string[] }> = ({ a,
   );
 };
 
-const Donut: React.FC<{ data: Array<[string, number]> }> = ({ data }) => {
-  const total = data.reduce((sum, row) => sum + row[1], 0);
-  if (total === 0) return <p className="note">لا توجد بيانات في هذه الفترة.</p>;
-
-  // Hide slices smaller than 1% so a 2-of-808 role does not show up as "0%".
-  const kept = data.filter((row) => (row[1] / total) * 100 >= 1);
-  const hidden = data.length - kept.length;
-  const shown = kept.length > 0 ? kept : [data[0]];
-
-  // Largest-remainder rounding so the legend sums to exactly 100%.
-  const ringTotal = shown.reduce((sum, row) => sum + row[1], 0);
-  const rawShares = shown.map((row) => (row[1] / ringTotal) * 100);
-  const percents = rawShares.map((value) => Math.floor(value));
-  let remainder = 100 - percents.reduce((sum, value) => sum + value, 0);
-  rawShares
-    .map((value, index) => ({ index, fraction: value - Math.floor(value) }))
-    .sort((a, b) => b.fraction - a.fraction)
-    .forEach((entry) => {
-      if (remainder > 0) {
-        percents[entry.index] += 1;
-        remainder -= 1;
-      }
-    });
-
-  let offset = 0;
-  return (
-    <>
-      <svg viewBox="0 0 42 42" width="170" style={{ display: 'block', margin: 'auto' }}>
-        <circle cx="21" cy="21" r="15.9" fill="none" stroke="var(--b)" strokeWidth="6" />
-        {shown.map((row, index) => {
-          const dash = (row[1] / ringTotal) * 100;
-          const segment = (
-            <circle
-              key={row[0]}
-              cx="21"
-              cy="21"
-              r="15.9"
-              fill="none"
-              stroke={DONUT_COLORS[index % DONUT_COLORS.length]}
-              strokeWidth="6"
-              strokeDasharray={`${dash} ${100 - dash}`}
-              strokeDashoffset={-offset}
-              transform="rotate(-90 21 21)"
-            />
-          );
-          offset += dash;
-          return segment;
-        })}
-      </svg>
-      <div className="dot">
-        {shown.map((row, index) => (
-          <span key={row[0]}>
-            <i style={{ background: DONUT_COLORS[index % DONUT_COLORS.length] }} />
-            {row[0]} {percents[index]}%
-          </span>
-        ))}
-      </div>
-      {hidden > 0 && (
-        <p className="note" style={{ marginTop: 4 }}>
-          {hidden === 1 ? 'مجموعة واحدة أصغر من 1% غير معروضة.' : `${hidden} مجموعات أصغر من 1% غير معروضة.`}
-        </p>
-      )}
-    </>
-  );
-};
-
 /* ------------------------------------------------------------------ */
 /* page                                                                */
 /* ------------------------------------------------------------------ */
@@ -445,6 +379,61 @@ function aggregateDaily(evts: VisitsResponse['visits']): DailyPoint[] {
     .sort((a, b) => a.day.localeCompare(b.day));
 }
 
+interface CourseStat {
+  course: string;
+  logins: number;
+  seconds: number;
+  users: number;
+}
+
+interface ContentRatingRow {
+  contentType: string;
+  contentId: string;
+  votes: number;
+  average: number;
+}
+
+interface CourseRow {
+  nationalNumber: string;
+  name: string;
+  school: string;
+  course: string;
+  logins: number;
+  seconds: number;
+  lastSeenAt: string | null;
+}
+
+const COURSE_LABELS: Record<string, string> = {
+  arabic: 'اللغة العربية',
+  english: 'اللغة الإنجليزية',
+  math: 'الرياضيات',
+  awareness: 'التوعية',
+};
+
+function formatDuration(seconds: number): string {
+  const total = Math.max(0, Math.round(Number(seconds) || 0));
+  if (total === 0) return '0';
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.round((total % 3600) / 60);
+  if (hours > 0) return `${hours} س ${minutes} د`;
+  if (minutes > 0) return `${minutes} د`;
+  return `${total} ث`;
+}
+
+/** Internal/guest accounts are excluded from school & directorate figures. */
+const INTERNAL_SCHOOLS = ['QRA', 'dev team', 'زيارة عامة'];
+const INTERNAL_ROLES = ['developer', 'qra-employ', 'guest'];
+
+const isInternalUser = (user: { school?: string; role?: string; nationalNumber?: string }): boolean => {
+  const school = (user.school || '').trim();
+  const role = (user.role || '').trim();
+  const number = (user.nationalNumber || '').trim();
+  if (INTERNAL_SCHOOLS.includes(school)) return true;
+  if (INTERNAL_ROLES.includes(role)) return true;
+  if (number.startsWith('GUEST_')) return true;
+  return false;
+};
+
 const ReportsPage: React.FC = () => {
   const [role, setRole] = useState<Role>('ex');
   const [tab, setTab] = useState<TabId>('ov');
@@ -458,6 +447,11 @@ const ReportsPage: React.FC = () => {
   const [rawDirectory, setDirectory] = useState<DirectoryUser[]>([]);
   const [rawDaily, setDaily] = useState<DailyPoint[]>([]);
   const [rawEvents, setEvents] = useState<VisitsResponse['visits']>([]);
+  const [courseStats, setCourseStats] = useState<{ courses: CourseStat[]; rows: CourseRow[] }>({
+    courses: [],
+    rows: [],
+  });
+  const [ratings, setRatings] = useState<ContentRatingRow[]>([]);
   const [notifications, setNotifications] = useState<
     Array<{ id: string; type: string; userName: string; timestamp: string; status?: string; read: boolean; changes: Array<{ field: string; oldValue: string; newValue: string }> }>
   >([]);
@@ -484,20 +478,37 @@ const ReportsPage: React.FC = () => {
     try {
       setLoading(true);
       const query = buildQuery({ startDate: range.startDate, endDate: range.endDate });
-      const [schoolData, userData, timeData, usersData, visitsData, notificationsData] = await Promise.all([
+      const [schoolData, userData, timeData, usersData, visitsData, notificationsData, courseData, ratingData] = await Promise.all([
         getJson<ReportsSchoolResponse>(`/api/reports/by-school${query}`),
         getJson<ReportsUserResponse>(`/api/reports/by-user${query}`),
         getJson<TimeResponse>(`/api/stats/by-time${query}`),
         getJson<UsersResponse>('/api/users'),
         getJson<VisitsResponse>(`/api/stats/visits${query}`),
         getJson<{ notifications: typeof notifications }>('/api/admin/notifications'),
+        getJson<{ data: { courses: CourseStat[]; rows: CourseRow[] } }>(
+          `/api/stats/course-activity${query}`
+        ),
+        getJson<{ data: ContentRatingRow[] }>('/api/stats/content-ratings'),
       ]);
-      setSchools(schoolData.data || []);
+      setSchools(
+        (schoolData.data || []).length >= 0
+          ? aggregateSchools(
+              (visitsData.visits || []).filter((event: { nationalNumber: string }) =>
+                (usersData.users || []).some(
+                  (user: DirectoryUser) =>
+                    user.nationalNumber === event.nationalNumber && !isInternalUser(user)
+                )
+              )
+            )
+          : []
+      );
       setUsers(userData.data || []);
       setDaily(timeData.data?.daily || []);
       setEvents(visitsData.visits || []);
-      setDirectory(usersData.users || []);
+      setDirectory((usersData.users || []).filter((user: DirectoryUser) => !isInternalUser(user)));
       setNotifications(notificationsData.notifications || []);
+      setCourseStats(courseData.data || { courses: [], rows: [] });
+      setRatings(ratingData.data || []);
       setError('');
     } catch (err: any) {
       setError(err.message || 'تعذّر بناء التقرير.');
@@ -652,27 +663,56 @@ const ReportsPage: React.FC = () => {
       string,
       { school: string; directorate: string; accounts: number; loginCount: number; uniqueUsers: number }
     >();
+    const keyOf = (name: string) => normalizeSchoolName(name);
+    const ensure = (name: string) => {
+      const key = keyOf(name);
+      const entry =
+        map.get(key) ||
+        { school: name.trim(), directorate: dirForSchool(name), accounts: 0, loginCount: 0, uniqueUsers: 0 };
+      // display without the «مدرسة » prefix so merged duplicates read cleanly
+      entry.school = name.trim().replace(/^مدرسة\s+/, '');
+      map.set(key, entry);
+      return entry;
+    };
     directory.forEach((user) => {
       const name = (user.school || '').trim();
       if (!name) return;
-      const entry =
-        map.get(name) ||
-        { school: name, directorate: dirForSchool(name), accounts: 0, loginCount: 0, uniqueUsers: 0 };
-      entry.accounts += 1;
-      map.set(name, entry);
+      ensure(name).accounts += 1;
     });
     schools.forEach((row) => {
-      const entry =
-        map.get(row.school) ||
-        { school: row.school, directorate: dirForSchool(row.school), accounts: 0, loginCount: 0, uniqueUsers: 0 };
-      entry.loginCount = row.loginCount;
-      entry.uniqueUsers = row.uniqueUsers;
-      map.set(row.school, entry);
+      const entry = ensure(row.school);
+      entry.loginCount += row.loginCount;
+      entry.uniqueUsers += row.uniqueUsers;
     });
     return Array.from(map.values()).sort(
       (a, b) => b.loginCount - a.loginCount || a.school.localeCompare(b.school, 'ar')
     );
   }, [directory, schools, dirForSchool]);
+
+  /* ---- course usage (scoped by the active filters) ---- */
+  const courseRows = useMemo(
+    () => (roleNumbers ? courseStats.rows.filter((row) => roleNumbers.has(row.nationalNumber)) : courseStats.rows),
+    [courseStats.rows, roleNumbers]
+  );
+
+  const courseCourseRows = useMemo(() => {
+    if (!roleNumbers) return courseStats.courses;
+    const totals = new Map<string, { course: string; logins: number; seconds: number; users: Set<string> }>();
+    courseRows.forEach((row) => {
+      const entry = totals.get(row.course) || { course: row.course, logins: 0, seconds: 0, users: new Set<string>() };
+      entry.logins += row.logins;
+      entry.seconds += row.seconds;
+      entry.users.add(row.nationalNumber);
+      totals.set(row.course, entry);
+    });
+    return Array.from(totals.values())
+      .map((entry) => ({ ...entry, users: entry.users.size }))
+      .sort((a, b) => b.seconds - a.seconds);
+  }, [roleNumbers, courseRows, courseStats.courses]);
+
+  const totalCourseSeconds = courseCourseRows.reduce((sum, row) => sum + row.seconds, 0);
+  const totalCourseLogins = courseCourseRows.reduce((sum, row) => sum + row.logins, 0);
+  const courseUsers = new Set(courseRows.map((row) => row.nationalNumber)).size;
 
   /** Per-directorate rollup (includes directorates with no activity). */
   const directorateRows = useMemo(() => {
@@ -1021,55 +1061,22 @@ const ReportsPage: React.FC = () => {
   const viewOverview = (
     <>
       <div className="grid">
-        <Kpi label="إجمالي عمليات الدخول" value={n(totalLogins)} hint="خلال الفترة المحددة" />
-        <Kpi label="المستخدمون النشطون" value={n(activeUsers)} hint={busiest ? `ذروة النشاط: ${n(busiest.count)}` : ''} />
-        <Kpi
-          label="المدارس"
-          value={n(schoolRows.length)}
-          hint={`${n(schools.length)} نشطة · ${n(Math.max(schoolRows.length - schools.length, 0))} بدون دخول`}
-        />
-        <Kpi
-          label="متوسط الدخول اليومي"
-          value={n(daily.length > 0 ? Math.round(totalLogins / daily.length) : 0)}
-          hint={`عدد الأيام: ${n(daily.length)}`}
-        />
-        <Kpi label="حسابات الدليل" value={n(directory.length)} hint="كل الأنواع" />
-        <Kpi label="طلبات بانتظار الرد" value={n(pendingRequests.length)} hint={`${n(resolvedRequests.length)} محسومة`} />
-        <Kpi label="تحديثات الملف" value={n(updates.length)} hint="مسجّلة في الإشعارات" />
-        <Kpi
-          label="غير نشطين خلال الفترة"
-          value={n(inactiveUsers)}
-          hint={`من ${n(directory.length)} حسابًا`}
-        />
+        <Kpi label="إجمالي عمليات الدخول" value={n(totalLogins)} />
+        <Kpi label="إجمالي عدد المستخدمين للمنصة" value={n(directory.length)} />
+        <Kpi label="إجمالي عدد المدارس المسجّلة" value={n(schoolRows.filter((row) => row.accounts > 0).length)} />
+        <Kpi label="متوسط الدخول اليومي" value={n(daily.length > 0 ? Math.round(totalLogins / daily.length) : 0)} />
+        <Kpi label="عدد حسابات الدليل" value={n(directory.length)} />
+        <Kpi label="طلبات بانتظار الرد" value={n(pendingRequests.length)} />
+        <Kpi label="تحديثات الملف" value={n(updates.length)} />
       </div>
-      <div className="grid g2" style={{ marginTop: 12 }}>
-        <div className="card">
-          <h3>الدخول والمستخدمون النشطون</h3>
-          <DualLine a={loginSeries} b={activeSeries} labels={dayLabels} />
-        </div>
-        <div className="card">
-          <h3>المستخدمون حسب النوع</h3>
-          <Donut data={roleRows.slice(0, 6)} />
-        </div>
-        <div className="card">
-          <h3>الزيارات الأكثر</h3>
-          <Bars
-            rows={schools.slice(0, 6).map((school) => [school.school || 'غير معروف', school.loginCount] as [string, number])}
-            max={maxSchool}
-          />
-        </div>
-        <div className="card">
-          <h3>رحلة الاستخدام</h3>
-          <Bars
-            rows={[
-              ['عمليات الدخول', totalLogins],
-              ['مستخدمون نشطون', activeUsers],
-              ['مدارس', schools.length],
-              ['أيام نشطة', daily.length],
-            ]}
-            max={Math.max(totalLogins, 1)}
-          />
-        </div>
+      <div className="card" style={{ marginTop: 12 }}>
+        <h3>الزيارات</h3>
+        <Bars
+          rows={[...schoolRows]
+            .sort((a, b) => b.loginCount - a.loginCount || a.school.localeCompare(b.school, 'ar'))
+            .map((row) => [row.school, row.loginCount] as [string, number])}
+          max={Math.max(...schoolRows.map((row) => row.loginCount), 1)}
+        />
       </div>
     </>
   );
@@ -1093,11 +1100,9 @@ const ReportsPage: React.FC = () => {
       <div className="card" style={{ marginTop: 12 }}>
         <h3>التقرير حسب المديريات</h3>
         <Table
-          head={['المديرية', 'المدارس', 'الحسابات', 'المستخدمون النشطون', 'عمليات الدخول', 'النسبة']}
+          head={['المديرية', 'المستخدمون النشطون', 'عمليات الدخول', 'النسبة']}
           rows={directorateRows.map((row) => [
             row.directorate === 'غير محدد' ? 'زوار / بدون مديرية' : row.directorate,
-            n(row.schoolsCount),
-            n(row.accounts),
             n(row.activeUsers),
             n(row.logins),
             <Badge key="b" tone={row.logins > 0 ? 'ok' : 'gr'}>
@@ -1162,11 +1167,6 @@ const ReportsPage: React.FC = () => {
           ])}
         />
       </div>
-      <p className="note">
-        القائمة تشمل <b>كل مدارس الدليل</b> — حتى التي لم تسجّل دخولًا (شارة «بدون دخول») — لتسهيل
-        التواصل معها. الحسابات: عدد حسابات المدرسة في الدليل. المستخدمون الفريدون: من سجّل دخولًا
-        واحدًا على الأقل. النسبة: حصة المدرسة من إجمالي عمليات الدخول في الفترة.
-      </p>
       <div className="grid g2" style={{ marginTop: 12 }}>
         <div className="card">
           <h3>أعلى المدارس دخولًا</h3>
@@ -1175,15 +1175,139 @@ const ReportsPage: React.FC = () => {
             max={maxSchool}
           />
         </div>
+      </div>
+    </>
+  );
+
+  const viewCourses = (
+    <>
+      <div className="grid">
+        <Kpi label="إجمالي وقت الاستخدام" value={formatDuration(totalCourseSeconds)} hint="حسب الفلاتر الحالية" />
+        <Kpi label="دخولات المقررات" value={n(totalCourseLogins)} hint="مرات فتح المقرر" />
+        <Kpi label="مستخدمون استخدموا المقررات" value={n(courseUsers)} hint="أشخاص مختلفون" />
+        <Kpi
+          label="متوسط الوقت للمستخدم"
+          value={formatDuration(courseUsers > 0 ? totalCourseSeconds / courseUsers : 0)}
+          hint="لكل مستخدم"
+        />
+      </div>
+
+      <div className="card" style={{ marginTop: 12 }}>
+        <h3>الاستخدام حسب المقرر</h3>
+        <Table
+          head={['المقرر', 'عدد الدخولات', 'المستخدمون', 'إجمالي الوقت', 'متوسط الوقت / مستخدم']}
+          rows={[...courseCourseRows]
+            .sort((a, b) => b.seconds - a.seconds)
+            .map((row) => [
+              COURSE_LABELS[row.course] || row.course,
+              n(row.logins),
+              n(row.users),
+              formatDuration(row.seconds),
+              formatDuration(row.users > 0 ? row.seconds / row.users : 0),
+            ])}
+          empty="لا توجد بيانات مقررات في هذه الفترة بعد."
+        />
+        <p className="note">
+          الوقت يُجمع من نبضة كل 30 ثانية أثناء استخدام المنصّة، ويُنسَب إلى المقرر المفتوح في تلك
+          اللحظة. الدخولات تُسجّل عند تسجيل الدخول بالمقرر الحالي.
+        </p>
+      </div>
+
+      <div className="grid g2" style={{ marginTop: 12 }}>
         <div className="card">
-          <h3>أدنى المدارس دخولًا</h3>
+          <h3>الوقت حسب المقرر</h3>
           <Bars
-            rows={[...schools]
-              .slice(-5)
-              .map((school) => [school.school || 'غير معروف', school.loginCount] as [string, number])}
-            max={maxSchool}
+            rows={courseCourseRows.map((row) => [
+              COURSE_LABELS[row.course] || row.course,
+              row.seconds,
+              formatDuration(row.seconds),
+            ])}
+            max={Math.max(...courseCourseRows.map((row) => row.seconds), 1)}
           />
         </div>
+        <div className="card">
+          <h3>الدخولات حسب المقرر</h3>
+          <Bars
+            rows={courseCourseRows.map((row) => [
+              COURSE_LABELS[row.course] || row.course,
+              row.logins,
+            ])}
+            max={Math.max(...courseCourseRows.map((row) => row.logins), 1)}
+          />
+        </div>
+      </div>
+
+      <div className="card" style={{ marginTop: 12 }}>
+        <h3>الوقت لكل مستخدم حسب المقرر</h3>
+        <Table
+          head={['المستخدم', 'المدرسة', 'المقرر', 'الدخولات', 'الوقت', 'آخر نشاط']}
+          rows={courseRows.slice(0, 60).map((row) => [
+            row.name || row.nationalNumber,
+            row.school || '—',
+            COURSE_LABELS[row.course] || row.course,
+            n(row.logins),
+            formatDuration(row.seconds),
+            formatArabicDateTime(row.lastSeenAt),
+          ])}
+          empty="لا توجد بيانات مقررات في هذه الفترة بعد."
+        />
+        {courseRows.length > 60 && (
+          <p className="note">عرض أول 60 صفًا من {n(courseRows.length)}.</p>
+        )}
+      </div>
+    </>
+  );
+
+  const viewRatings = (
+    <>
+      <div className="grid">
+        <Kpi label="محتوى تم تقييمه" value={n(ratings.length)} />
+        <Kpi label="إجمالي التقييمات" value={n(ratings.reduce((sum, row) => sum + row.votes, 0))} />
+        <Kpi
+          label="متوسط التقييم العام"
+          value={
+            ratings.length > 0
+              ? (ratings.reduce((sum, row) => sum + row.average * row.votes, 0) /
+                  Math.max(1, ratings.reduce((sum, row) => sum + row.votes, 0))
+                ).toFixed(1)
+              : '—'
+          }
+          hint="من 5"
+        />
+        <Kpi
+          label="أعلى تقييم"
+          value={ratings.length > 0 ? `${Math.max(...ratings.map((row) => row.average)).toFixed(1)}` : '—'}
+          hint="من 5"
+        />
+      </div>
+      <div className="card" style={{ marginTop: 12 }}>
+        <h3>تقييم المحتوى</h3>
+        <Table
+          head={['المحتوى', 'النوع', 'عدد التقييمات', 'المتوسط']}
+          rows={[...ratings]
+            .sort((a, b) => b.average - a.average || b.votes - a.votes)
+            .map((row) => [
+              row.contentId.replace(/^en:/, '') + (row.contentId.startsWith('en:') ? ' (EN)' : ''),
+              row.contentType === 'letter' ? 'حرف' : row.contentType === 'awareness' ? 'توعية' : 'رقم',
+              n(row.votes),
+              `${row.average} / 5`,
+            ])}
+          empty="لا توجد تقييمات بعد — تظهر هنا بعد أن يقيّم المستخدمون المحتوى."
+        />
+      </div>
+      <div className="card" style={{ marginTop: 12 }}>
+        <h3>أعلى المحتوى تقييمًا</h3>
+        <Bars
+          rows={[...ratings]
+            .sort((a, b) => b.average - a.average)
+            .slice(0, 10)
+            .map((row) => [
+              row.contentId.replace(/^en:/, '') + (row.contentId.startsWith('en:') ? ' (EN)' : ''),
+              Math.round(row.average * 100),
+              `${row.average} / 5`,
+            ])}
+          max={500}
+        />
       </div>
     </>
   );
@@ -1437,6 +1561,8 @@ const ReportsPage: React.FC = () => {
     ov: viewOverview,
     fd: viewSchools,
     dir: viewDirectorates,
+    co: viewCourses,
+    rt: viewRatings,
     fb: viewFeedback,
     us: viewUsers,
     lg: viewLogins,

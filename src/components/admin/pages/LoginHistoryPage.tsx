@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { getJson, TimeResponse, UserHistoryResponse, UsersResponse } from '../api';
-import { DailyPoint, HourlyPoint } from '../types';
+import { DailyPoint } from '../types';
 import {
   Banner,
   EmptyState,
@@ -14,14 +14,12 @@ import {
   formatTime,
   roleLabel,
 } from '../ui';
-import ChartFrame from '../charts/ChartFrame';
-import LineChart from '../charts/LineChart';
-import ColumnChart from '../charts/ColumnChart';
 import Icon from '../Icons';
 
 interface HistoryRow {
   nationalNumber: string;
   phone?: string;
+  directorate?: string;
   name: string;
   school: string;
   role: string;
@@ -34,7 +32,6 @@ const PAGE_SIZE = 20;
 const LoginHistoryPage: React.FC = () => {
   const [rows, setRows] = useState<HistoryRow[]>([]);
   const [daily, setDaily] = useState<DailyPoint[]>([]);
-  const [hourly, setHourly] = useState<HourlyPoint[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
@@ -53,19 +50,21 @@ const LoginHistoryPage: React.FC = () => {
       ]);
       const roleByNumber = new Map<string, string>();
       const phoneByNumber = new Map<string, string>();
+      const directorateByNumber = new Map<string, string>();
       (directoryData.users || []).forEach((user) => {
         roleByNumber.set(user.nationalNumber, user.role);
         if (user.phone) phoneByNumber.set(user.nationalNumber, user.phone);
+        if (user.directorate) directorateByNumber.set(user.nationalNumber, user.directorate);
       });
       setRows(
         (historyData.data || []).map((row) => ({
           ...row,
           role: roleByNumber.get(row.nationalNumber) || '—',
           phone: phoneByNumber.get(row.nationalNumber) || '',
+          directorate: directorateByNumber.get(row.nationalNumber) || '',
         }))
       );
       setDaily(timeData.data?.daily || []);
-      setHourly(timeData.data?.hourly || []);
       setError('');
     } catch (err: any) {
       setError(err.message || 'تعذّر قراءة سجل الدخول.');
@@ -126,14 +125,6 @@ const LoginHistoryPage: React.FC = () => {
     return new Date(row.lastLogin) > new Date(latest) ? row.lastLogin : latest;
   }, null);
 
-  const fullDay = useMemo(() => {
-    const counts = new Map<number, number>();
-    hourly.forEach((point) => counts.set(point.hour, point.count));
-    return Array.from({ length: 24 }, (_, hour) => ({
-      label: `${hour}`.padStart(2, '0'),
-      value: counts.get(hour) || 0,
-    }));
-  }, [hourly]);
 
   if (loading && rows.length === 0) {
     return <Loading label="جارٍ فتح السجل" />;
@@ -192,19 +183,6 @@ const LoginHistoryPage: React.FC = () => {
             {lastActivity ? formatTime(lastActivity) : 'لا يوجد نشاط بعد'}
           </div>
         </div>
-      </div>
-
-      <div className="chart-grid">
-        <ChartFrame className="a-col-7" title="الدخولات حسب اليوم" subtitle="كل الفترة المسجّلة">
-          <LineChart
-            data={daily.map((point) => ({ label: point.day, value: point.count }))}
-            height={210}
-            valueLabel="دخول"
-          />
-        </ChartFrame>
-        <ChartFrame className="a-col-5" title="الدخولات حسب الساعة" subtitle="أكثر أوقات انشغال اليوم">
-          <ColumnChart data={fullDay} height={210} valueLabel="دخول" />
-        </ChartFrame>
       </div>
 
       <div className="history-toolbar">
@@ -305,6 +283,10 @@ const LoginHistoryPage: React.FC = () => {
                           <div>
                             <div className="detail-grid__label">الحصة من إجمالي الدخول</div>
                             <div className="detail-grid__value">{share}%</div>
+                          </div>
+                          <div>
+                            <div className="detail-grid__label">المديرية</div>
+                            <div className="detail-grid__value">{row.directorate || '—'}</div>
                           </div>
                           <div>
                             <div className="detail-grid__label">الهاتف</div>

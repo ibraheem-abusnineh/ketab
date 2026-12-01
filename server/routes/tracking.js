@@ -20,6 +20,10 @@ const express = require('express');
 const {
   createVisitsAccess,
   incrementPageViews,
+  incrementCourseActivity,
+  setContentRating,
+  COURSE_IDS,
+  asiaAmmanDate,
 } = require('../storage/visitsAccess');
 const { StrictRemoteWriteError } = require('../storage/remoteAdapter');
 
@@ -67,6 +71,111 @@ function createTrackingRouter(store) {
     } catch (error) {
      if (error instanceof StrictRemoteWriteError) return next(error);
       console.error('Error tracking visit:', error);
+      res.status(500).json({ success: false, error: 'Internal server error' });
+    }
+  });
+
+
+  // POST /api/track-course — course time/usage heartbeat (public).
+  // Body: { nationalNumber, name, school, course, seconds, logins? }
+  router.post('/api/track-course', async (req, res, next) => {
+    try {
+      const body = req.body || {};
+      const course = String(body.course || '').toLowerCase();
+      const seconds = Math.max(0, Math.min(120, Number(body.seconds) || 0));
+      const logins = Math.max(0, Math.min(1, Number(body.logins) || 0));
+
+      if (!body.nationalNumber || !COURSE_IDS.includes(course) || (seconds <= 0 && logins <= 0)) {
+        return res.status(400).json({ success: false, error: 'Invalid course activity payload' });
+      }
+
+      const visitsData = await visitsAccess.readVisitsData();
+      const now = new Date();
+      const record = incrementCourseActivity(visitsData, {
+        nationalNumber: body.nationalNumber,
+        name: body.name || '',
+        school: body.school || '',
+        date: asiaAmmanDate(now),
+        course,
+        seconds,
+        logins,
+        at: now.toISOString(),
+      });
+
+      if (!record) {
+        return res.status(400).json({ success: false, error: 'Could not record course activity' });
+      }
+      if (await visitsAccess.writeVisitsData(visitsData, strictFromQuery(req))) {
+        return res.json({ success: true, record });
+      }
+      return res.status(500).json({ success: false, error: 'Failed to save course activity' });
+    } catch (error) {
+      if (error instanceof StrictRemoteWriteError) return next(error);
+      console.error('Error tracking course activity:', error);
+      return res.status(500).json({ success: false, error: 'Internal server error' });
+    }
+  });
+
+
+  // POST /api/content-rating — 1–5 star rating for one content item (public).
+  // Body: { nationalNumber?, name?, contentType, contentId, rating }
+  router.post('/api/content-rating', async (req, res, next) => {
+    try {
+      const body = req.body || {};
+      const visitsData = await visitsAccess.readVisitsData();
+      const rating = setContentRating(visitsData, {
+        nationalNumber: String(body.nationalNumber || '').trim(),
+        name: body.name || '',
+        contentType: String(body.contentType || '').toLowerCase(),
+        contentId: String(body.contentId || '').trim(),
+        rating: body.rating,
+        at: new Date().toISOString(),
+      });
+
+      if (!rating) {
+        return res.status(400).json({
+          success: false,
+          error: 'Invalid rating payload (contentType, contentId and rating 1-5 are required)',
+        });
+      }
+      if (await visitsAccess.writeVisitsData(visitsData, strictFromQuery(req))) {
+        return res.json({ success: true, rating });
+      }
+      return res.status(500).json({ success: false, error: 'Failed to save the rating' });
+    } catch (error) {
+      if (error instanceof StrictRemoteWriteError) return next(error);
+      console.error('Error saving content rating:', error);
+      return res.status(500).json({ success: false, error: 'Internal server error' });
+    }
+  });
+
+  // GET /api/content-rating/summary — public averages per content item.
+  router.get('/api/content-rating/summary', async (req, res) => {
+    try {
+      const visitsData = await visitsAccess.readVisitsData();
+      const votes = Array.isArray(visitsData.contentRatings) ? visitsData.contentRatings : [];
+      const summary = new Map();
+      votes.forEach((vote) => {
+        if (!vote || !vote.contentType || !vote.contentId) return;
+        const key = `${vote.contentType}|${vote.contentId}`;
+        const row =
+          summary.get(key) ||
+          { contentType: vote.contentType, contentId: vote.contentId, votes: 0, total: 0 };
+        row.votes += 1;
+        row.total += Number(vote.rating) || 0;
+        summary.set(key, row);
+      });
+      res.json({
+        success: true,
+        data: Array.from(summary.values()).map((row) => ({
+          contentType: row.contentType,
+          contentId: row.contentId,
+          votes: row.votes,
+          average: row.votes > 0 ? Math.round((row.total / row.votes) * 10) / 10 : 0,
+        })),
+      });
+    } catch (error) {
+      console.error('Error reading content ratings:', error);
       res.status(500).json({ success: false, error: 'Internal server error' });
     }
   });

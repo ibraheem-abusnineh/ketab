@@ -34,7 +34,6 @@ const NAV_GROUPS: NavGroup[] = [
   {
     label: 'المتابعة',
     items: [
-      { id: 'overview', label: 'نظرة عامة', icon: 'grid' },
       { id: 'statistics', label: 'الإحصاءات', icon: 'chart' },
       { id: 'reports', label: 'التقارير', icon: 'document' },
       { id: 'history', label: 'سجل الدخول', icon: 'clock' },
@@ -82,7 +81,7 @@ const TAB_META: Record<AdminTab, string> = {
 };
 
 const AdminDashboard: React.FC<Props> = ({ sessionToken }) => {
-  const [activeTab, setActiveTab] = useState<AdminTab>('overview');
+  const [activeTab, setActiveTab] = useState<AdminTab>('reports');
   const [showPasswordForm, setShowPasswordForm] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');

@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { DndProvider } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
 import { englishLettersData, englishLettersOrder } from '../data/englishLettersData';
+import ContentRating from './ContentRating';
 import { englishLetterInfo } from '../data/englishLetterInfo';
 import VideoPopup from './VideoPopup';
 import { LetterSquare, MatchingWord, GestureBox } from '../types';
@@ -279,6 +280,12 @@ const EnglishWorksheet: React.FC = () => {
         <div className="corner-decoration top-right" />
         <div className="corner-decoration bottom-left" />
         <div className="corner-decoration bottom-right" />
+
+        <ContentRating
+          contentType="letter"
+          contentId={`en:${selectedLetter}`}
+          title="Rate this lesson"
+        />
 
         <div className="letter-selector" style={{ direction: 'ltr', textAlign: 'left' }}>
           <label htmlFor="letterSelect">Choose Letter:</label>

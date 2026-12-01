@@ -14,6 +14,7 @@ import AdminDashboard from './components/AdminDashboard';
 import DevLogin from './components/DevLogin';
 import './App.css';
 import { CourseAvailabilityProvider } from './context/CourseAvailabilityContext';
+import { useCourseTracking } from './hooks/useCourseTracking';
 import { useCourseState } from './utils/courseState';
 
 interface AppRoutesProps {
@@ -25,6 +26,7 @@ interface AppRoutesProps {
 const AppRoutes: React.FC<AppRoutesProps> = ({ isAuthed, adminSession, handleAdminLogin }) => {
   const location = useLocation();
   const [course] = useCourseState();
+  useCourseTracking();
   const isAdminRoute = location.pathname.startsWith('/admin');
 
   React.useEffect(() => {
