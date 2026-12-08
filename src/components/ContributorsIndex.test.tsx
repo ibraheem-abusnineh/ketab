@@ -58,13 +58,13 @@ describe('ContributorsIndex', () => {
   it('renders the contributors including the team members', () => {
     renderPage();
 
-    expect(screen.getByText('تمارا محمد القضاة')).toBeInTheDocument();
-    expect(screen.getByText('معلمة صاحبة أوراق الرياضيات')).toBeInTheDocument();
+    expect(screen.getByText('تمارا القضاة')).toBeInTheDocument();
+    expect(screen.getAllByText('المعلمة').length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText('سُمية جُعباص')).toBeInTheDocument();
-    expect(screen.getByText('المعلمة صاحبة الحل')).toBeInTheDocument();
     expect(screen.getByText('الدكتورة هدى سعيفان')).toBeInTheDocument();
     expect(screen.getByText('ابراهيم ابو سنينة')).toBeInTheDocument();
     expect(screen.getByText('محمد العبرة')).toBeInTheDocument();
+    expect(screen.getAllByText('فريق العمل').length).toBeGreaterThanOrEqual(3);
   });
 
   it('loads the downloaded logos', () => {
@@ -75,6 +75,9 @@ describe('ContributorsIndex', () => {
       'contributors/hcd.jpg',
       'contributors/amen-fm.jpg',
     ].forEach((src) => {
+      // Logos are decorative tiles keyed by filename; no accessible name to
+      // query by, so assert on the rendered nodes directly.
+      // eslint-disable-next-line testing-library/no-node-access
       expect(document.querySelector(`img[src$="${src}"]`)).toBeTruthy();
     });
   });

@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, within, fireEvent, act } from '@testing-library/react';
+import { render, screen, within, fireEvent, waitFor } from '@testing-library/react';
 import CourseManagement from './CourseManagement';
 import { useCourseAvailability } from '../context/CourseAvailabilityContext';
 import { CourseType } from '../utils/courseState';
@@ -37,6 +37,9 @@ function renderCourses(courses: Record<CourseType, CourseStatus>) {
 
 function cardFor(name: string): HTMLElement {
   const heading = screen.getByRole('heading', { name });
+  // The card is the heading's container; there is no role for it, so walk up
+  // from the heading rather than querying the document.
+  // eslint-disable-next-line testing-library/no-node-access
   const card = heading.closest('.course-card') as HTMLElement | null;
   if (!card) throw new Error(`course card for "${name}" not found`);
   return card;
@@ -68,9 +71,8 @@ describe('CourseManagement', () => {
     renderCourses(makeCourses({ math: { locked: true, label: 'Math' } }));
 
     const mathCard = cardFor('الرياضيات');
-    await act(async () => {
-      fireEvent.click(within(mathCard).getByRole('button', { name: 'فتح المقرر' }));
-    });
+    fireEvent.click(within(mathCard).getByRole('button', { name: 'فتح المقرر' }));
+    await waitFor(() => expect(cardFor('الرياضيات')).toBeTruthy());
 
     expect(mockUseCourseAvailability().updateCourseLock).toHaveBeenCalledTimes(1);
     expect(mockUseCourseAvailability().updateCourseLock).toHaveBeenCalledWith('math', false);
@@ -80,9 +82,8 @@ describe('CourseManagement', () => {
     renderCourses(makeCourses({ awareness: { locked: true, label: 'Awareness' } }));
 
     const awarenessCard = cardFor('التوعية');
-    await act(async () => {
-      fireEvent.click(within(awarenessCard).getByRole('button', { name: 'فتح المقرر' }));
-    });
+    fireEvent.click(within(awarenessCard).getByRole('button', { name: 'فتح المقرر' }));
+    await waitFor(() => expect(cardFor('التوعية')).toBeTruthy());
 
     expect(mockUseCourseAvailability().updateCourseLock).toHaveBeenCalledTimes(1);
     expect(mockUseCourseAvailability().updateCourseLock).toHaveBeenCalledWith('awareness', false);
@@ -94,10 +95,10 @@ describe('CourseManagement', () => {
     const mathCard = cardFor('الرياضيات');
     expect(within(mathCard).getByRole('button', { name: 'إغلاق المقرر' })).toBeEnabled();
 
-    await act(async () => {
-      fireEvent.click(within(mathCard).getByRole('button', { name: 'إغلاق المقرر' }));
-    });
-    expect(mockUseCourseAvailability().updateCourseLock).toHaveBeenCalledWith('math', true);
+    fireEvent.click(within(mathCard).getByRole('button', { name: 'إغلاق المقرر' }));
+    await waitFor(() =>
+      expect(mockUseCourseAvailability().updateCourseLock).toHaveBeenCalledWith('math', true)
+    );
   });
 
   test('the Arabic card keeps its disabled Always Available button', () => {

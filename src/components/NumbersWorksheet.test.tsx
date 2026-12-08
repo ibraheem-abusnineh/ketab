@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import NumbersWorksheet from './NumbersWorksheet';
 import { useCourseAvailability } from '../context/CourseAvailabilityContext';
@@ -50,17 +50,23 @@ const renderWorksheet = (n = 1) =>
     </MemoryRouter>
   );
 
-const learnImage = () =>
-  document.querySelector<HTMLImageElement>('.numbers-worksheet-learn-image');
+/* These two worksheet images are decorative artwork (alt=""), so they carry no
+   accessible name and Testing Library has nothing to query them by. Reaching
+   for the node directly is the only option here. */
+// eslint-disable-next-line testing-library/no-node-access
+const learnImage = () => document.querySelector<HTMLImageElement>('.numbers-worksheet-learn-image');
 
-const drawableImage = () =>
-  document.querySelector<HTMLImageElement>('.number-drawable-image');
+/** The artwork on whichever page is currently mounted (learn/write/colour). */
+// eslint-disable-next-line testing-library/no-node-access
+const pageImage = () => document.querySelector<HTMLImageElement>('.numbers-worksheet-page img');
+
+// eslint-disable-next-line testing-library/no-node-access
+const drawableImage = () => document.querySelector<HTMLImageElement>('.number-drawable-image');
 
 const strokeCanvas = () => {
   // Each page mounts a fresh canvas — always re-query, never reuse a
   // reference across a navigation (the old node gets detached).
-  const canvas = document.querySelector('canvas.number-drawable-canvas');
-  if (!canvas) throw new Error('drawable canvas not mounted');
+  const canvas = screen.getByRole('img', { name: 'مساحة الرسم' });
   fireEvent.pointerDown(canvas, { pointerId: 1, clientX: 10, clientY: 10 });
   fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 40, clientY: 40 });
   fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 40, clientY: 40 });
@@ -125,12 +131,8 @@ describe('NumbersWorksheet page order', () => {
     strokeCanvas();
     await waitFor(() => expect(next()).toBeEnabled(), { timeout: 3000 });
     fireEvent.click(next());
-    await waitFor(
-      () =>
-        expect(
-          document.querySelector('.numbers-worksheet-page img')
-        ).toHaveAttribute('src', '/numbers/2/page-3.png'),
-      { timeout: 3000 }
-    );
+    await waitFor(() => expect(pageImage()).toHaveAttribute('src', '/numbers/2/page-3.png'), {
+      timeout: 3000,
+    });
   });
 });
