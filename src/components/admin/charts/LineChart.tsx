@@ -1,5 +1,12 @@
 import React from 'react';
-import { axisDay, formatNumber, labelIndexes, niceScale, SeriesPoint } from './chartUtils';
+import {
+  axisDay,
+  formatNumber,
+  fullDay,
+  labelIndexes,
+  niceScale,
+  SeriesPoint,
+} from './chartUtils';
 
 interface LineChartProps {
   data: SeriesPoint[];
@@ -25,10 +32,13 @@ const LineChart: React.FC<LineChartProps> = ({
   xLabel,
   yLabel,
 }) => {
+  // Which point the pointer is nearest to. -1 means nothing is hovered.
+  const [active, setActive] = React.useState(-1);
+
   const PAD = {
     top: 16,
     right: 18,
-    bottom: xLabel ? 46 : 30,
+    bottom: xLabel ? 46 : 34,
     left: yLabel ? 66 : 46,
   };
 
@@ -55,13 +65,38 @@ const LineChart: React.FC<LineChartProps> = ({
   let xLabels: number[];
   if (isDateSeries) {
     const candidates = [1, 2, 3, 5, 7, 10, 14, 21, 30, 60, 90];
-    const step = candidates.find((value) => Math.ceil(data.length / value) <= 6) || 90;
+    const step = candidates.find((value) => Math.ceil(data.length / value) <= 5) || 90;
     const indexes: number[] = [];
     for (let i = data.length - 1; i >= 0; i -= step) indexes.unshift(i);
     xLabels = indexes;
   } else {
-    xLabels = labelIndexes(data.length, 6);
+    xLabels = labelIndexes(data.length, 5);
   }
+
+  const pointLabel = (index: number) =>
+    isDateSeries ? fullDay(data[index].label) : data[index].label;
+
+  /* Hover handling: a full-width transparent band per point means the reader
+     gets the value wherever the pointer is, not only exactly on a 3px dot. */
+  const bandWidth = data.length > 1 ? plotWidth / (data.length - 1) : plotWidth;
+  const handleMove = (event: React.MouseEvent<SVGRectElement>) => {
+    const svg = event.currentTarget.ownerSVGElement;
+    if (!svg) return;
+    const rect = svg.getBoundingClientRect();
+    // Map client coords into the viewBox, then onto the nearest index.
+    const scale = rect.width / WIDTH;
+    const viewX = (event.clientX - rect.left) / (scale || 1);
+    const ratio = (viewX - PAD.left) / (plotWidth || 1);
+    const index = Math.round(ratio * (data.length - 1));
+    setActive(Math.min(data.length - 1, Math.max(0, index)));
+  };
+
+  const activePoint = active >= 0 && active < data.length ? data[active] : null;
+  const activeX = active >= 0 ? xFor(active) : 0;
+  const activeY = activePoint ? yFor(activePoint.value) : 0;
+  // Keep the tooltip inside the plot.
+  const tipWidth = 150;
+  const tipX = Math.min(Math.max(activeX - tipWidth / 2, PAD.left), WIDTH - PAD.right - tipWidth);
 
   return (
     <svg
@@ -69,6 +104,7 @@ const LineChart: React.FC<LineChartProps> = ({
       viewBox={`0 0 ${WIDTH} ${height}`}
       role="img"
       aria-label={`مخطط خطي لـ${valueLabel} عبر الزمن`}
+      onMouseLeave={() => setActive(-1)}
     >
       {ticks.map((tick) => {
         const y = yFor(tick);
@@ -89,9 +125,7 @@ const LineChart: React.FC<LineChartProps> = ({
         );
       })}
 
-      {area && (
-        <path d={areaPath} fill={color} opacity="0.09" stroke="none" />
-      )}
+      {area && <path d={areaPath} fill={color} opacity="0.09" stroke="none" />}
       <polyline
         points={line}
         fill="none"
@@ -101,19 +135,84 @@ const LineChart: React.FC<LineChartProps> = ({
         strokeLinecap="round"
       />
 
+      {/* crosshair for the hovered point */}
+      {activePoint && (
+        <line
+          x1={activeX}
+          x2={activeX}
+          y1={PAD.top}
+          y2={PAD.top + plotHeight}
+          stroke="var(--admin-line)"
+          strokeWidth="1"
+          strokeDasharray="3 3"
+        />
+      )}
+
       {data.map((point, index) => (
-        <g key={`${point.label}-${index}`}>
-          <circle cx={xFor(index)} cy={yFor(point.value)} r="3.2" fill={color}>
-            <title>{`${point.label}: ${formatNumber(point.value)} ${valueLabel}`}</title>
-          </circle>
-        </g>
+        <circle
+          key={`${point.label}-${index}`}
+          cx={xFor(index)}
+          cy={yFor(point.value)}
+          r={index === active ? 4.6 : 3.2}
+          fill={color}
+        />
       ))}
+
+      {/* hover bands — one per point, widths abut so there are no dead zones */}
+      {data.map((point, index) => (
+        <rect
+          key={`band-${point.label}-${index}`}
+          x={xFor(index) - bandWidth / 2}
+          y={PAD.top}
+          width={bandWidth}
+          height={plotHeight}
+          fill="transparent"
+          style={{ cursor: 'pointer' }}
+          onMouseEnter={() => setActive(index)}
+          onMouseMove={handleMove}
+        >
+          <title>{`${pointLabel(index)}: ${formatNumber(point.value)} ${valueLabel}`}</title>
+        </rect>
+      ))}
+
+      {activePoint && (
+        <g pointerEvents="none">
+          <rect
+            x={tipX}
+            y={Math.max(PAD.top, activeY - 46)}
+            width={tipWidth}
+            height={38}
+            rx="6"
+            fill="var(--admin-ink)"
+            opacity="0.92"
+          />
+          <text
+            x={tipX + tipWidth / 2}
+            y={Math.max(PAD.top, activeY - 46) + 16}
+            textAnchor="middle"
+            className="chart-tooltip-text"
+            fill="#fff"
+          >
+            {pointLabel(active)}
+          </text>
+          <text
+            x={tipX + tipWidth / 2}
+            y={Math.max(PAD.top, activeY - 46) + 31}
+            textAnchor="middle"
+            className="chart-tooltip-text"
+            fill="#fff"
+            fontWeight="700"
+          >
+            {`${formatNumber(activePoint.value)} ${valueLabel}`}
+          </text>
+        </g>
+      )}
 
       {xLabels.map((index) => (
         <text
           key={`x-${index}`}
           x={xFor(index)}
-          y={height - (xLabel ? 24 : 8)}
+          y={height - (xLabel ? 24 : 10)}
           textAnchor={index === 0 ? 'start' : index === data.length - 1 ? 'end' : 'middle'}
           className="chart-axis-text"
         >

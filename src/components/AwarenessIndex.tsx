@@ -1,23 +1,17 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
 import LogoWithImage from './LogoWithImage';
 import { useCourseAvailability } from '../context/CourseAvailabilityContext';
 import { getAuthState } from '../utils/auth';
 import { useCourseState } from '../utils/courseState';
 import CourseTabRow from './CourseTabRow';
 import ContentRating from './ContentRating';
+import { AWARENESS_VIDEOS } from '../data/awarenessVideos';
 import { useContentView } from '../hooks/useContentView';
 import { useContentTime } from '../hooks/useContentTime';
 
-const AWARENESS_VIDEOS = [
-  { src: '/awareness/focus-on-road.mp4', titleEn: 'Focus on the Road', titleAr: 'ركّز على الطريق' },
-  { src: '/awareness/addiction.mp4', titleEn: 'Addiction', titleAr: 'الإدمان' },
-  { src: '/awareness/cyber-fraud.mp4', titleEn: 'Cyber Fraud', titleAr: 'الاحتيال الإلكتروني' },
-  { src: '/awareness/heat-stress.mp4', titleEn: 'Protection from Heat Stress', titleAr: 'حمايتك من الإجهاد مع تزايد الحرارة' },
-];
+
 
 const AwarenessIndex: React.FC = () => {
-  const navigate = useNavigate();
   const { courses: availability } = useCourseAvailability();
   const [course] = useCourseState();
   const isEnglish = course === 'english';

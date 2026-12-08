@@ -48,14 +48,23 @@ export function shortDay(day: string): string {
   return date.toLocaleDateString('ar-JO-u-nu-latn', { month: 'short', day: 'numeric' });
 }
 
-/** Axis label: day-of-month for short spans, month name for long ones. */
+/** Axis label: day + month, so a date is readable without the year. */
 export function axisDay(day: string, totalPoints: number): string {
   const date = new Date(`${day}T12:00:00`);
   if (Number.isNaN(date.getTime())) return day;
-  if (totalPoints <= 45) {
-    return date.toLocaleDateString('ar-JO-u-nu-latn', { day: 'numeric' });
-  }
-  return date.toLocaleDateString('ar-JO-u-nu-latn', { month: 'short' });
+  // Always show day and month — a bare "14" is ambiguous across months.
+  return date.toLocaleDateString('ar-JO-u-nu-latn', { day: 'numeric', month: 'short' });
+}
+
+/** Full label for tooltips: "2 كانون الأول 2026". */
+export function fullDay(day: string): string {
+  const date = new Date(`${day}T12:00:00`);
+  if (Number.isNaN(date.getTime())) return day;
+  return date.toLocaleDateString('ar-JO-u-nu-latn', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
 }
 
 export function shortDayLong(day: string): string {

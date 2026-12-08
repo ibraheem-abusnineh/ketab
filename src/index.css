@@ -2,12 +2,12 @@
 @tailwind components;
 @tailwind utilities;
 
-@import url('https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Noto+Sans+Arabic:wght@400;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Noto+Sans+Arabic:wght@300;400;500;600;700;800&display=swap');
 
 :root {
   --color-primary: #84333c;
   --color-primary-hover: #a45a64;
-  --color-secondary: #667eea;
+  --color-secondary: #a45a64;
   --color-error: #dc3545;
   --color-success: #28a745;
   --color-warning: #ffc107;

@@ -1,12 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  getJson,
-  SchoolsResponse,
-  TimeResponse,
-  UserHistoryResponse,
-  VisitsResponse,
-  VisitCountResponse,
-} from '../api';
+import { getJson, UsersResponse, VisitsResponse } from '../api';
+import { aggregateSchools, aggregateUsers, dailySpan, filterActivityEvents } from '../accountRules';
 import { AdminNotification, AdminTab } from '../types';
 import { Banner, EmptyState, Kpi, Loading, PageHeader, formatDate, formatDateTime, formatNumber, todayKey } from '../ui';
 import LineChart from '../charts/LineChart';
@@ -28,9 +22,9 @@ const OverviewPage: React.FC<OverviewPageProps> = ({
   onRefreshInbox,
 }) => {
   const [totalVisits, setTotalVisits] = useState(0);
-  const [schools, setSchools] = useState<SchoolsResponse['data']>([]);
-  const [users, setUsers] = useState<UserHistoryResponse['data']>([]);
-  const [daily, setDaily] = useState<TimeResponse['data']['daily']>([]);
+  const [schools, setSchools] = useState<ReturnType<typeof aggregateSchools>>([]);
+  const [users, setUsers] = useState<ReturnType<typeof aggregateUsers>>([]);
+  const [daily, setDaily] = useState<ReturnType<typeof dailySpan>>([]);
   const [visits, setVisits] = useState<VisitsResponse['visits']>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -38,18 +32,18 @@ const OverviewPage: React.FC<OverviewPageProps> = ({
   const fetchOverview = useCallback(async () => {
     try {
       setLoading(true);
-      const [visitData, schoolData, userData, timeData, visitRows] = await Promise.all([
-        getJson<VisitCountResponse>('/api/visit-count'),
-        getJson<SchoolsResponse>('/api/stats/by-school'),
-        getJson<UserHistoryResponse>('/api/stats/user-history'),
-        getJson<TimeResponse>('/api/stats/by-time'),
+      const [visitRows, directoryData] = await Promise.all([
         getJson<VisitsResponse>('/api/stats/visits'),
+        getJson<UsersResponse>('/api/users'),
       ]);
-      setTotalVisits(visitData.totalVisits || 0);
-      setSchools(schoolData.data || []);
-      setUsers(userData.data || []);
-      setDaily(timeData.data?.daily || []);
-      setVisits(visitRows.visits || []);
+      const directory = directoryData.users || [];
+      const events = filterActivityEvents(visitRows.visits || [], directory);
+
+      setTotalVisits(events.length);
+      setSchools(aggregateSchools(events));
+      setUsers(aggregateUsers(events, directory));
+      setDaily(dailySpan(events));
+      setVisits(events);
       setError('');
     } catch (err: any) {
       setError(err.message || 'تعذّرت قراءة النظرة العامة.');

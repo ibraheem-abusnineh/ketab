@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { getJson, TimeResponse, UserHistoryResponse, UsersResponse } from '../api';
+import { getJson, UsersResponse, VisitsResponse } from '../api';
 import { DailyPoint } from '../types';
 import {
   Banner,
@@ -15,6 +15,11 @@ import {
   roleLabel,
 } from '../ui';
 import Icon from '../Icons';
+import {
+  aggregateUsers,
+  dailySpan,
+  filterActivityEvents,
+} from '../accountRules';
 
 interface HistoryRow {
   nationalNumber: string;
@@ -43,28 +48,35 @@ const LoginHistoryPage: React.FC = () => {
   const fetchHistory = useCallback(async () => {
     try {
       setLoading(true);
-      const [historyData, directoryData, timeData] = await Promise.all([
-        getJson<UserHistoryResponse>('/api/stats/user-history'),
+      const [visitRows, directoryData] = await Promise.all([
+        getJson<VisitsResponse>('/api/stats/visits'),
         getJson<UsersResponse>('/api/users'),
-        getJson<TimeResponse>('/api/stats/by-time'),
       ]);
+      // Same learner filter, same aggregates as the reports and statistics
+      // pages, so «إجمالي عمليات الدخول» means one thing everywhere.
+      const directory = directoryData.users || [];
+      const events = filterActivityEvents(visitRows.visits || [], directory);
       const roleByNumber = new Map<string, string>();
       const phoneByNumber = new Map<string, string>();
       const directorateByNumber = new Map<string, string>();
-      (directoryData.users || []).forEach((user) => {
+      directory.forEach((user) => {
         roleByNumber.set(user.nationalNumber, user.role);
         if (user.phone) phoneByNumber.set(user.nationalNumber, user.phone);
         if (user.directorate) directorateByNumber.set(user.nationalNumber, user.directorate);
       });
       setRows(
-        (historyData.data || []).map((row) => ({
-          ...row,
+        aggregateUsers(events, directory).map((row) => ({
+          nationalNumber: row.nationalNumber,
+          name: row.name,
+          school: row.school,
+          loginCount: row.loginCount,
+          lastLogin: row.lastLogin,
           role: roleByNumber.get(row.nationalNumber) || '—',
           phone: phoneByNumber.get(row.nationalNumber) || '',
           directorate: directorateByNumber.get(row.nationalNumber) || '',
         }))
       );
-      setDaily(timeData.data?.daily || []);
+      setDaily(dailySpan(events));
       setError('');
     } catch (err: any) {
       setError(err.message || 'تعذّر قراءة سجل الدخول.');
@@ -134,7 +146,7 @@ const LoginHistoryPage: React.FC = () => {
     <div>
       <PageHeader
         title="سجل الدخول"
-        description="مَن سجّل الدخول، وكم مرة، ومتى ظهر آخر مرة. مرتّب حسب الأكثر استخدامًا للمنصة."
+        description="لكل شخص على المنصة: كم مرة دخل، ومتى كانت آخر مرة، ومن أي مدرسة."
         actions={
           <button type="button" className="btn" onClick={fetchHistory} disabled={loading}>
             <Icon name="refresh" size={14} />
@@ -158,24 +170,26 @@ const LoginHistoryPage: React.FC = () => {
 
       <div className="history-kpis">
         <div className="history-kpi">
-          <div className="history-kpi__label">أشخاص لديهم نشاط</div>
+          <div className="history-kpi__label">أشخاص دخلوا المنصة</div>
           <div className="history-kpi__value">{formatNumber(rows.length)}</div>
-          <div className="history-kpi__hint">خلال كل الأيام المسجّلة</div>
+          <div className="history-kpi__hint">لكل واحد منهم حساب مسجّل</div>
         </div>
         <div className="history-kpi">
-          <div className="history-kpi__label">إجمالي عمليات الدخول</div>
+          <div className="history-kpi__label">مجموع مرّات الدخول</div>
           <div className="history-kpi__value">{formatNumber(totalLogins)}</div>
-          <div className="history-kpi__hint">{formatNumber(daily.length)} يومًا مسجّلًا</div>
+          <div className="history-kpi__hint">
+            {formatNumber(daily.length)} يومًا · المستخدمون الفعليون فقط
+          </div>
         </div>
         <div className="history-kpi">
-          <div className="history-kpi__label">المتوسط لكل شخص</div>
+          <div className="history-kpi__label">متوسط الدخول للشخص</div>
           <div className="history-kpi__value">
             {formatNumber(rows.length > 0 ? Math.round(totalLogins / rows.length) : 0)}
           </div>
-          <div className="history-kpi__hint">دخول لكل شخص نشط</div>
+          <div className="history-kpi__hint">مرّة واحدة لكل شخص</div>
         </div>
         <div className="history-kpi">
-          <div className="history-kpi__label">آخر نشاط</div>
+          <div className="history-kpi__label">آخر دخول مسجّل</div>
           <div className="history-kpi__value" style={{ fontSize: 17 }}>
             {lastActivity ? formatDate(lastActivity) : '—'}
           </div>
@@ -190,7 +204,7 @@ const LoginHistoryPage: React.FC = () => {
           <input
             className="input input--search"
             type="search"
-            placeholder="ابحث بالاسم أو الرقم الوطني أو المدرسة"
+            placeholder="ابحث بالاسم أو الرقم الوطني أو المدرسة أو المديرية"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
@@ -202,7 +216,7 @@ const LoginHistoryPage: React.FC = () => {
           onChange={(event) => setSortBy(event.target.value as 'loginCount' | 'lastLogin')}
           aria-label="ترتيب الفرز"
         >
-          <option value="loginCount">الفرز حسب عدد الدخولات</option>
+          <option value="loginCount">الفرز حسب مرّات الدخول</option>
           <option value="lastLogin">الفرز حسب آخر دخول</option>
         </select>
       </div>
@@ -213,9 +227,9 @@ const LoginHistoryPage: React.FC = () => {
         <table className="ledger">
           <thead>
             <tr>
-              <th>الشخص</th>
+              <th>المستخدم</th>
               <th>المدرسة</th>
-              <th>عدد الدخولات</th>
+              <th>مرّات الدخول</th>
               <th>آخر دخول</th>
               <th>التفاصيل</th>
             </tr>
@@ -313,7 +327,7 @@ const LoginHistoryPage: React.FC = () => {
           <div className="ledger-empty">
             <EmptyState
               title="لا يوجد أشخاص مطابقون"
-              body="جرّب بحثًا آخر أو امسح تصفية النوع."
+              body="جرّب كلمة بحث أخرى أو أزل تصفية النوع."
               action={
                 <button
                   type="button"
@@ -334,7 +348,7 @@ const LoginHistoryPage: React.FC = () => {
       {sorted.length > PAGE_SIZE && (
         <div className="pagination">
           <span className="pagination__info">
-            صفحة {safePage} من {totalPages} · {formatNumber(sorted.length)} أشخاص
+            صفحة {safePage} من {totalPages} · {formatNumber(sorted.length)} شخصًا
           </span>
           <div className="pagination__buttons">
             <button

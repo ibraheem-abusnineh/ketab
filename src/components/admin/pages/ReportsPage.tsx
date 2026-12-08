@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import '../report.css';
-import { buildQuery, getJson, ReportsSchoolResponse, ReportsUserResponse, TimeResponse, UsersResponse, VisitsResponse } from '../api';
+import { buildQuery, getJson, ReportsUserResponse, UsersResponse, VisitsResponse } from '../api';
 import { DailyPoint } from '../types';
 import { Loading } from '../ui';
 import { axisDay } from '../charts/chartUtils';
@@ -9,6 +9,21 @@ import {
   normalizeSchoolName,
   schoolDirectory,
 } from '../../../data/schoolDirectory';
+import {
+  aggregateDaily,
+  aggregateSchools,
+  aggregateUsers,
+  countRegisteredSchools,
+  dailySpan,
+  filterActivityEvents,
+  isAdminUser,
+} from '../accountRules';
+import {
+  CONTENT_COURSE_LABELS,
+  ContentCourse,
+  contentCourse,
+  contentExerciseWithItem,
+} from '../contentLabels';
 
 /* ------------------------------------------------------------------ */
 /* types + helpers                                                     */
@@ -321,62 +336,32 @@ const DualLine: React.FC<{ a: number[]; b: number[]; labels: string[] }> = ({ a,
 /* aggregation helpers (used when the role filter is active)           */
 /* ------------------------------------------------------------------ */
 
-function aggregateSchools(evts: VisitsResponse['visits']): SchoolReport[] {
-  const map = new Map<string, { loginCount: number; users: Set<string> }>();
-  evts.forEach((event) => {
-    const name = (event.school || 'غير معروف').trim() || 'غير معروف';
-    const entry = map.get(name) || { loginCount: 0, users: new Set<string>() };
-    entry.loginCount += 1;
-    entry.users.add(event.nationalNumber);
-    map.set(name, entry);
-  });
-  return Array.from(map.entries())
-    .map(([school, value]) => ({ school, loginCount: value.loginCount, uniqueUsers: value.users.size }))
-    .sort((a, b) => b.loginCount - a.loginCount);
+/* The aggregation itself lives in ../accountRules so the statistics page
+   and this page cannot disagree about what a login is. These thin wrappers
+   only adapt the shared results to the shapes this page renders. */
+
+function toSchoolReports(evts: VisitsResponse['visits']): SchoolReport[] {
+  return aggregateSchools(evts).map((row) => ({
+    school: row.school,
+    loginCount: row.loginCount,
+    uniqueUsers: row.uniqueUsers,
+  }));
 }
 
-function aggregateUsers(
-  evts: VisitsResponse['visits'],
-  directory: DirectoryUser[]
-): UserReport[] {
-  const byNumber = new Map(directory.map((user) => [user.nationalNumber, user]));
-  const map = new Map<string, { loginCount: number; lastLogin: string | null; name: string; school: string }>();
-  evts.forEach((event) => {
-    const entry =
-      map.get(event.nationalNumber) ||
-      { loginCount: 0, lastLogin: null, name: event.name || '', school: event.school || '' };
-    entry.loginCount += 1;
-    if (event.timestamp && (!entry.lastLogin || event.timestamp > entry.lastLogin)) {
-      entry.lastLogin = event.timestamp;
-    }
-    map.set(event.nationalNumber, entry);
-  });
-  return Array.from(map.entries())
-    .map(([nationalNumber, value]) => ({
-      nationalNumber,
-      name: byNumber.get(nationalNumber)?.name || value.name || nationalNumber,
-      school: byNumber.get(nationalNumber)?.school || value.school || '',
-      role: byNumber.get(nationalNumber)?.role,
-      loginCount: value.loginCount,
-      lastLogin: value.lastLogin,
-    }))
-    .sort((a, b) => b.loginCount - a.loginCount);
+function toUserReports(evts: VisitsResponse['visits'], directory: DirectoryUser[]): UserReport[] {
+  const roleByNumber = new Map(directory.map((user) => [user.nationalNumber, user.role]));
+  return aggregateUsers(evts, directory).map((row) => ({
+    nationalNumber: row.nationalNumber,
+    name: row.name,
+    school: row.school,
+    role: roleByNumber.get(row.nationalNumber),
+    loginCount: row.loginCount,
+    lastLogin: row.lastLogin,
+  }));
 }
 
-function aggregateDaily(evts: VisitsResponse['visits']): DailyPoint[] {
-  const seen = new Set<string>();
-  const counts = new Map<string, number>();
-  evts.forEach((event) => {
-    if (!event.timestamp) return;
-    const day = event.timestamp.slice(0, 10);
-    const key = `${event.nationalNumber}|${day}`;
-    if (seen.has(key)) return;
-    seen.add(key);
-    counts.set(day, (counts.get(day) || 0) + 1);
-  });
-  return Array.from(counts.entries())
-    .map(([day, count]) => ({ day, count }))
-    .sort((a, b) => a.day.localeCompare(b.day));
+function toDailyPoints(evts: VisitsResponse['visits']): DailyPoint[] {
+  return aggregateDaily(evts);
 }
 
 interface CourseStat {
@@ -445,20 +430,6 @@ function formatDuration(seconds: number): string {
   return `${total} ث`;
 }
 
-/** Internal/guest accounts are excluded from school & directorate figures. */
-const INTERNAL_SCHOOLS = ['QRA', 'dev team', 'زيارة عامة'];
-const INTERNAL_ROLES = ['developer', 'qra-employ', 'guest'];
-
-const isInternalUser = (user: { school?: string; role?: string; nationalNumber?: string }): boolean => {
-  const school = (user.school || '').trim();
-  const role = (user.role || '').trim();
-  const number = (user.nationalNumber || '').trim();
-  if (INTERNAL_SCHOOLS.includes(school)) return true;
-  if (INTERNAL_ROLES.includes(role)) return true;
-  if (number.startsWith('GUEST_')) return true;
-  return false;
-};
-
 const ReportsPage: React.FC = () => {
   const [role, setRole] = useState<Role>('ex');
   const [tab, setTab] = useState<TabId>('ov');
@@ -508,10 +479,8 @@ const ReportsPage: React.FC = () => {
     try {
       setLoading(true);
       const query = buildQuery({ startDate: range.startDate, endDate: range.endDate });
-      const [schoolData, userData, timeData, usersData, visitsData, notificationsData, courseData, viewsData] = await Promise.all([
-        getJson<ReportsSchoolResponse>(`/api/reports/by-school${query}`),
+      const [userData, usersData, visitsData, notificationsData, courseData, viewsData] = await Promise.all([
         getJson<ReportsUserResponse>(`/api/reports/by-user${query}`),
-        getJson<TimeResponse>(`/api/stats/by-time${query}`),
         getJson<UsersResponse>('/api/users'),
         getJson<VisitsResponse>(`/api/stats/visits${query}`),
         getJson<{ notifications: typeof notifications }>('/api/admin/notifications'),
@@ -522,23 +491,17 @@ const ReportsPage: React.FC = () => {
           `/api/stats/content-views${query}`
         ),
       ]);
-      setSchools(
-        (schoolData.data || []).length >= 0
-          ? aggregateSchools(
-              (visitsData.visits || []).filter((event: { nationalNumber: string }) =>
-                (usersData.users || []).some(
-                  (user: DirectoryUser) =>
-                    user.nationalNumber === event.nationalNumber && !isInternalUser(user)
-                )
-              )
-            )
-          : []
-      );
+      // One learner-filtered event list feeds every figure on this page,
+      // built with the same helpers the statistics page uses.
+      const directory = usersData.users || [];
+      const activityEvents = filterActivityEvents(visitsData.visits || [], directory);
+
+      setSchools(toSchoolReports(activityEvents));
       setUsers(userData.data || []);
-      setDaily(timeData.data?.daily || []);
-      setEvents(visitsData.visits || []);
+      setDaily(dailySpan(activityEvents, range.startDate || undefined, range.endDate || undefined));
+      setEvents(activityEvents);
       setFullRoster(usersData.users || []);
-      setDirectory((usersData.users || []).filter((user: DirectoryUser) => !isInternalUser(user)));
+      setDirectory((usersData.users || []).filter((user: DirectoryUser) => !isAdminUser(user)));
       setNotifications(notificationsData.notifications || []);
       setCourseStats(courseData.data || { courses: [], rows: [] });
       setContentViews(viewsData.data || { items: [], types: [] });
@@ -674,15 +637,15 @@ const ReportsPage: React.FC = () => {
     [rawEvents, roleNumbers]
   );
   const schools = useMemo(
-    () => (roleNumbers ? aggregateSchools(events) : rawSchools),
+    () => (roleNumbers ? toSchoolReports(events) : rawSchools),
     [roleNumbers, events, rawSchools]
   );
   const users = useMemo(
-    () => (roleNumbers ? aggregateUsers(events, rawDirectory) : rawUsers),
+    () => (roleNumbers ? toUserReports(events, rawDirectory) : rawUsers),
     [roleNumbers, events, rawDirectory, rawUsers]
   );
   const daily = useMemo(
-    () => (roleNumbers ? aggregateDaily(events) : rawDaily),
+    () => (roleNumbers ? toDailyPoints(events) : rawDaily),
     [roleNumbers, events, rawDaily]
   );
   const directory = useMemo(
@@ -784,8 +747,16 @@ const ReportsPage: React.FC = () => {
 
   /* ---- derived numbers ---- */
 
-  const totalLogins = useMemo(() => schools.reduce((sum, school) => sum + school.loginCount, 0), [schools]);
+  const totalLogins = useMemo(
+    () => schools.reduce((sum, school) => sum + school.loginCount, 0),
+    [schools]
+  );
   const activeUsers = users.length;
+  /** Same definition (and same normalisation) as the statistics page. */
+  const registeredSchools = useMemo(
+    () => countRegisteredSchools(directory, normalizeSchoolName),
+    [directory]
+  );
   const busiest = useMemo(
     () => (daily.length > 0 ? daily.reduce((best, point) => (point.count > best.count ? point : best), daily[0]) : null),
     [daily]
@@ -828,8 +799,8 @@ const ReportsPage: React.FC = () => {
     const weakNumber = directory.filter((user) => !/^\d{6,}$/.test(user.nationalNumber)).length;
     return [
       { label: 'رقم هاتف ناقص أو غير صحيح', count: missingPhone, action: 'قائمة المتأثرين' },
-      { label: 'مدرسة ناقصة', count: missingSchool, action: 'قائمة المتأثرين' },
-      { label: 'مديرية ناقصة', count: missingDirectorate, action: 'تصدير قائمة' },
+      { label: 'حساب بلا مدرسة', count: missingSchool, action: 'قائمة المتأثرين' },
+      { label: 'حساب بلا مديرية', count: missingDirectorate, action: 'تصدير قائمة' },
       { label: 'رقم وطني غير مكتمل', count: weakNumber, action: 'قائمة المتأثرين' },
     ];
   }, [directory]);
@@ -997,10 +968,10 @@ const ReportsPage: React.FC = () => {
   <p class="lede">ملخّص عمليات الدخول والمدارس والمستخدمين خلال الفترة المحددة.</p>
 
   <section class="kpis">
-    <div class="kpi"><div class="label">إجمالي عمليات الدخول</div><div class="value">${n(totalLogins)}</div></div>
+    <div class="kpi"><div class="label">مجموع مرّات الدخول</div><div class="value">${n(totalLogins)}</div></div>
     <div class="kpi"><div class="label">المدارس</div><div class="value">${n(schools.length)}</div></div>
-    <div class="kpi"><div class="label">المستخدمون النشطون</div><div class="value">${n(activeUsers)}</div></div>
-    <div class="kpi"><div class="label">متوسط الدخول اليومي</div><div class="value">${n(daily.length > 0 ? Math.round(totalLogins / daily.length) : 0)}</div></div>
+    <div class="kpi"><div class="label">أشخاص دخلوا</div><div class="value">${n(activeUsers)}</div></div>
+    <div class="kpi"><div class="label">متوسط المرّات في اليوم</div><div class="value">${n(daily.length > 0 ? Math.round(totalLogins / daily.length) : 0)}</div></div>
   </section>
 
   <div class="chart-row">
@@ -1038,7 +1009,7 @@ const ReportsPage: React.FC = () => {
 
   <section class="summary">
     <div><div class="label">إجمالي المدارس</div><div class="value">${n(schools.length)}</div></div>
-    <div><div class="label">إجمالي المستخدمين</div><div class="value">${n(activeUsers)}</div></div>
+    <div><div class="label">أشخاص دخلوا</div><div class="value">${n(activeUsers)}</div></div>
     <div><div class="label">إجمالي عمليات الدخول</div><div class="value">${n(totalLogins)}</div></div>
   </section>
 
@@ -1094,16 +1065,28 @@ const ReportsPage: React.FC = () => {
   const viewOverview = (
     <>
       <div className="grid">
-        <Kpi label="إجمالي عمليات الدخول" value={n(totalLogins)} />
-        <Kpi label="إجمالي عدد المستخدمين للمنصة" value={n(directory.length)} />
-        <Kpi label="إجمالي عدد المدارس المسجّلة" value={n(schoolRows.filter((row) => row.accounts > 0).length)} />
-        <Kpi label="متوسط الدخول اليومي" value={n(daily.length > 0 ? Math.round(totalLogins / daily.length) : 0)} />
-        <Kpi label="عدد حسابات الدليل" value={n(directory.length)} />
-        <Kpi label="طلبات بانتظار الرد" value={n(pendingRequests.length)} />
-        <Kpi label="تحديثات الملف" value={n(updates.length)} />
+        <Kpi
+          label="مجموع مرّات الدخول"
+          value={n(totalLogins)}
+          hint="كل مرة دخل فيها أي مستخدم"
+        />
+        <Kpi label="حسابات على المنصة" value={n(directory.length)} hint="أهل وزوّار" />
+        <Kpi
+          label="مدارس مسجّلة"
+          value={n(registeredSchools)}
+          hint="لديها حسابات على المنصة"
+        />
+        <Kpi label="مدارس سجّلت دخولًا" value={n(schools.length)} hint="خلال الفترة المحددة" />
+        <Kpi
+          label="متوسط المرّات في اليوم"
+          value={n(daily.length > 0 ? Math.round(totalLogins / daily.length) : 0)}
+          hint="مقسومة على أيام السجل"
+        />
+        <Kpi label="طلبات تعديل بانتظار القرار" value={n(pendingRequests.length)} />
+        <Kpi label="تعديلات على الملفات" value={n(updates.length)} />
       </div>
       <div className="card" style={{ marginTop: 12 }}>
-        <h3>الزيارات</h3>
+        <h3>الدخول</h3>
         <Bars
           rows={[...schoolRows]
             .sort((a, b) => b.loginCount - a.loginCount || a.school.localeCompare(b.school, 'ar'))
@@ -1127,13 +1110,13 @@ const ReportsPage: React.FC = () => {
           value={n(directorateRows.reduce((sum, row) => sum + row.schoolsCount, 0))}
           hint="مدارس مسجّلة في المديريات"
         />
-        <Kpi label="الحسابات" value={n(directory.length)} hint="حسب الفلاتر الحالية" />
-        <Kpi label="عمليات الدخول" value={n(totalLogins)} hint="حسب الفلاتر الحالية" />
+        <Kpi label="حسابات" value={n(directory.length)} hint="حسب الفلاتر الحالية" />
+        <Kpi label="مرّات الدخول" value={n(totalLogins)} hint="حسب الفلاتر الحالية" />
       </div>
       <div className="card" style={{ marginTop: 12 }}>
-        <h3>التقرير حسب المديريات</h3>
+        <h3>المديرية — الحسابات والدخول</h3>
         <Table
-          head={['المديرية', 'المستخدمون النشطون', 'عمليات الدخول', 'النسبة']}
+          head={['المديرية', 'أشخاص دخلوا', 'مرّات الدخول', 'حصة المديرية']}
           rows={directorateRows.map((row) => [
             row.directorate === 'غير محدد' ? 'زوار / بدون مديرية' : row.directorate,
             n(row.activeUsers),
@@ -1144,13 +1127,13 @@ const ReportsPage: React.FC = () => {
           ])}
         />
         <p className="note">
-          المديرية مأخوذة من بيانات المستخدم، وعند غيابها من قائمة المدارس الرسمية. القائمة تشمل
-          المديريات التي لم تسجّل دخولًا (0) لتسهيل المتابعة والتواصل.
+          المديرية تُؤخذ من ملف المستخدم نفسه، ومن القائمة الرسمية للمدارس إن تعذّر ذلك. المدارس
+          التي لم يسجّل أحد فيها دخولًا تظهر بـ (0) حتى تبقى صريحة في المتابعة.
         </p>
       </div>
       <div className="grid g2" style={{ marginTop: 12 }}>
         <div className="card">
-          <h3>عمليات الدخول حسب المديرية</h3>
+          <h3>مرّات الدخول حسب المديرية</h3>
           <Bars
             rows={[...directorateRows]
               .sort((a, b) => b.logins - a.logins)
@@ -1160,7 +1143,7 @@ const ReportsPage: React.FC = () => {
           />
         </div>
         <div className="card">
-          <h3>الحسابات حسب المديرية</h3>
+          <h3>عدد الحسابات حسب المديرية</h3>
           <Bars
             rows={[...directorateRows]
               .sort((a, b) => b.accounts - a.accounts)
@@ -1178,7 +1161,7 @@ const ReportsPage: React.FC = () => {
       <div className="card">
         <h3>كل المدارس ({n(schoolRows.length)})</h3>
         <Table
-          head={['المدرسة', 'المديرية', 'الحسابات', 'المستخدمون الفريدون', 'عمليات الدخول', 'النسبة', 'الحالة']}
+          head={['المدرسة', 'المديرية', 'حسابات', 'عدد الأشخاص', 'مرّات الدخول', 'حصة المدرسة', 'الحالة']}
           rows={schoolRows.map((school) => [
             school.school,
             school.directorate || '—',
@@ -1202,7 +1185,7 @@ const ReportsPage: React.FC = () => {
       </div>
       <div className="grid g2" style={{ marginTop: 12 }}>
         <div className="card">
-          <h3>أعلى المدارس دخولًا</h3>
+          <h3>المدارس الأكثر دخولًا</h3>
           <Bars
             rows={schools.slice(0, 5).map((school) => [school.school || 'غير معروف', school.loginCount] as [string, number])}
             max={maxSchool}
@@ -1215,9 +1198,9 @@ const ReportsPage: React.FC = () => {
   const viewCourses = (
     <>
       <div className="grid">
-        <Kpi label="إجمالي وقت الاستخدام" value={formatDuration(totalCourseSeconds)} hint="حسب الفلاتر الحالية" />
-        <Kpi label="دخولات المقررات" value={n(totalCourseLogins)} hint="مرات فتح المقرر" />
-        <Kpi label="مستخدمون استخدموا المقررات" value={n(courseUsers)} hint="أشخاص مختلفون" />
+        <Kpi label="مجموع وقت التصفح" value={formatDuration(totalCourseSeconds)} hint="حسب الفلاتر الحالية" />
+        <Kpi label="مرّات فتح المقررات" value={n(totalCourseLogins)} hint="كل مرة فُتح مقرر" />
+        <Kpi label="أشخاص استخدموا المقررات" value={n(courseUsers)} hint="أشخاص مختلفون" />
         <Kpi
           label="متوسط الوقت للمستخدم"
           value={formatDuration(courseUsers > 0 ? totalCourseSeconds / courseUsers : 0)}
@@ -1226,9 +1209,9 @@ const ReportsPage: React.FC = () => {
       </div>
 
       <div className="card" style={{ marginTop: 12 }}>
-        <h3>الاستخدام حسب المقرر</h3>
+        <h3>كم مرة فُتح كل مقرر؟</h3>
         <Table
-          head={['المقرر', 'عدد الدخولات', 'المستخدمون', 'إجمالي الوقت', 'متوسط الوقت / مستخدم']}
+          head={['المقرر', 'مرّات الدخول', 'عدد الأشخاص', 'مجموع الوقت', 'متوسط الوقت / شخص']}
           rows={[...courseCourseRows]
             .sort((a, b) => b.seconds - a.seconds)
             .map((row) => [
@@ -1248,7 +1231,7 @@ const ReportsPage: React.FC = () => {
 
       <div className="grid g2" style={{ marginTop: 12 }}>
         <div className="card">
-          <h3>الوقت حسب المقرر</h3>
+          <h3>كم دقيقة قُضيت في كل مقرر؟</h3>
           <Bars
             rows={courseCourseRows.map((row) => [
               COURSE_LABELS[row.course] || row.course,
@@ -1259,7 +1242,7 @@ const ReportsPage: React.FC = () => {
           />
         </div>
         <div className="card">
-          <h3>الدخولات حسب المقرر</h3>
+          <h3>مرّات الدخول حسب المقرر</h3>
           <Bars
             rows={courseCourseRows.map((row) => [
               COURSE_LABELS[row.course] || row.course,
@@ -1271,9 +1254,9 @@ const ReportsPage: React.FC = () => {
       </div>
 
       <div className="card" style={{ marginTop: 12 }}>
-        <h3>الوقت لكل مستخدم حسب المقرر</h3>
+        <h3>كم دقيقة قضى كل شخص؟ (حسب المقرر)</h3>
         <Table
-          head={['المستخدم', 'المدرسة', 'المقرر', 'الدخولات', 'الوقت', 'آخر نشاط']}
+          head={['المستخدم', 'المدرسة', 'المقرر', 'مرّات الدخول', 'الوقت', 'آخر دخول']}
           rows={courseRows.slice(0, 60).map((row) => [
             row.name || row.nationalNumber,
             row.school || '—',
@@ -1308,7 +1291,7 @@ const ReportsPage: React.FC = () => {
     const map = new Map<
       string,
       {
-        contentType: string;
+        course: ContentCourse;
         nationalNumber: string;
         name: string;
         views: number;
@@ -1317,12 +1300,13 @@ const ReportsPage: React.FC = () => {
     >();
 
     contentViews.items.forEach((item) => {
+      const course = contentCourse(item.contentType, item.contentId);
       (item.users || []).forEach((user) => {
-        const key = `${item.contentType}|${user.nationalNumber || user.name}`;
+        const key = `${course}|${user.nationalNumber || user.name}`;
         const agg =
           map.get(key) ||
           {
-            contentType: item.contentType,
+            course,
             nationalNumber: user.nationalNumber || '',
             name: user.name || '',
             views: 0,
@@ -1348,34 +1332,51 @@ const ReportsPage: React.FC = () => {
         };
       })
       .sort((a, b) => b.seconds - a.seconds || b.views - a.views);
-  }, [contentViews.items, directory, findByNumber]);
+  }, [contentViews.items, findByNumber]);
+
+  /** Views, seconds and item count per course (العربية / الإنجليزية / الأرقام / التوعية). */
+  const contentCourseStats = useMemo(() => {
+    const map = new Map<ContentCourse, { views: number; seconds: number; items: number }>();
+    (Object.keys(CONTENT_COURSE_LABELS) as ContentCourse[]).forEach((course) =>
+      map.set(course, { views: 0, seconds: 0, items: 0 })
+    );
+    contentViews.items.forEach((row) => {
+      const course = contentCourse(row.contentType, row.contentId);
+      const entry = map.get(course);
+      if (!entry) return;
+      entry.views += row.views;
+      entry.seconds += row.seconds;
+      entry.items += 1;
+    });
+    return map;
+  }, [contentViews.items]);
 
   const [openRaters, setOpenRaters] = useState<string | null>(null);
   const [openUsers, setOpenUsers] = useState<string | null>(null);
-  const [userType, setUserType] = useState<'letter' | 'number' | 'awareness'>('letter');
+  const [userType, setUserType] = useState<ContentCourse>('arabic');
 
   const viewContentViews = (
     <>
       <div className="grid">
         <Kpi
-          label="إجمالي زيارات المحتوى"
+          label="مجموع زيارات المحتوى"
           value={n(contentViews.types.reduce((sum, row) => sum + row.views, 0))}
         />
         <Kpi
-          label="إجمالي وقت الاستخدام"
+          label="مجموع وقت التصفح"
           value={formatDuration(contentViews.items.reduce((sum, row) => sum + row.seconds, 0))}
         />
-        <Kpi label="محتوى تمت زيارته" value={n(contentViews.items.length)} />
+        <Kpi label="محتوى زاروه المستخدمون" value={n(contentViews.items.length)} hint="حرف أو رقم أو توعية" />
         <Kpi
-          label="محتوى تم تقييمه"
+          label="محتوى قيّموه المستخدمون"
           value={n(contentViews.items.filter((row) => row.ratingsCount > 0).length)}
         />
         <Kpi
-          label="إجمالي التقييمات"
+          label="مجموع النجوم"
           value={n(contentViews.items.reduce((sum, row) => sum + row.ratingsCount, 0))}
         />
         <Kpi
-          label="متوسط التقييم العام"
+          label="متوسط تقييم المحتوى"
           value={
             contentViews.items.reduce((sum, row) => sum + row.ratingsCount, 0) > 0
               ? (
@@ -1386,44 +1387,25 @@ const ReportsPage: React.FC = () => {
           }
           hint="من 5"
         />
-        <Kpi
-          label="الحروف"
-          value={n(contentViews.types.find((row) => row.contentType === 'letter')?.views || 0)}
-          hint={formatDuration(
-            contentViews.items
-              .filter((row) => row.contentType === 'letter')
-              .reduce((sum, row) => sum + row.seconds, 0)
-          )}
-        />
-        <Kpi
-          label="الأعداد"
-          value={n(contentViews.types.find((row) => row.contentType === 'number')?.views || 0)}
-          hint={formatDuration(
-            contentViews.items
-              .filter((row) => row.contentType === 'number')
-              .reduce((sum, row) => sum + row.seconds, 0)
-          )}
-        />
-        <Kpi
-          label="التوعية"
-          value={n(contentViews.types.find((row) => row.contentType === 'awareness')?.views || 0)}
-          hint={formatDuration(
-            contentViews.items
-              .filter((row) => row.contentType === 'awareness')
-              .reduce((sum, row) => sum + row.seconds, 0)
-          )}
-        />
+        {(['arabic', 'english', 'math', 'awareness'] as ContentCourse[]).map((course) => (
+          <Kpi
+            key={course}
+            label={CONTENT_COURSE_LABELS[course]}
+            value={n(contentCourseStats.get(course)?.views || 0)}
+            hint={formatDuration(contentCourseStats.get(course)?.seconds || 0)}
+          />
+        ))}
       </div>
 
       <div className="card" style={{ marginTop: 12 }}>
-        <h3>كل المحتوى — زيارات ووقت وتقييم</h3>
+        <h3>كل المحتوى — كم مرة زُرِع، وكم دقيقة، وبأي تقييم</h3>
         <Table
-          head={['المحتوى', 'النوع', 'الزيارات', 'المستخدمون', 'الوقت', 'متوسط التقييم', 'من قيّم']}
+          head={['المحتوى', 'النوع', 'مرّات الزيارة', 'عدد الأشخاص', 'الوقت', 'متوسط التقييم', 'من قيّم']}
           rows={contentViews.items.slice(0, 80).map((row) => {
             const key = `${row.contentType}|${row.contentId}`;
             return [
-              row.contentId.replace(/^en:/, '') + (row.contentId.startsWith('en:') ? ' (EN)' : ''),
-              row.contentType === 'letter' ? 'حرف' : row.contentType === 'number' ? 'عدد' : 'توعية',
+              CONTENT_COURSE_LABELS[contentCourse(row.contentType, row.contentId)],
+              contentExerciseWithItem(row.contentType, row.contentId),
               n(row.views),
               row.users.length > 0 ? (
                 <button
@@ -1435,7 +1417,7 @@ const ReportsPage: React.FC = () => {
                     setOpenRaters(null);
                   }}
                 >
-                  {openUsers === key ? 'إخفاء' : `${n(row.viewers)} — عرض`}
+                  {openUsers === key ? 'إخفاء' : `${n(row.users.length)} — عرض`}
                 </button>
               ) : (
                 n(row.viewers)
@@ -1459,7 +1441,8 @@ const ReportsPage: React.FC = () => {
           empty="لا توجد زيارات محتوى في هذه الفترة بعد."
         />
         <p className="note">
-          الزيارات تُسجَّل عند فتح صفحة المحتوى، والوقت من نبضة كل 30 ثانية أثناء بقاء الصفحة مفتوحة.
+          «الزيارة» تُحسب كلما فُتح درس أو رقم أو مقطع توعية. «الوقت» يُحسب من نبضة كل 30 ثانية
+          ما دامت الصفحة مفتوحة، فيجمع الوقت لكل شخص على حدة.
         </p>
       </div>
 
@@ -1494,7 +1477,7 @@ const ReportsPage: React.FC = () => {
             {openUsers.split('|')[1].startsWith('en:') ? ' (EN)' : ''}
           </h3>
           <Table
-            head={['الاسم', 'الرقم الوطني', 'الهاتف', 'المدرسة', 'المديرية', 'الزيارات', 'الوقت']}
+            head={['الاسم', 'الرقم الوطني', 'الهاتف', 'المدرسة', 'المديرية', 'مرّات الزيارة', 'الوقت']}
             rows={(contentViews.items.find(
               (row) => `${row.contentType}|${row.contentId}` === openUsers
             )?.users || []).map((user) => {
@@ -1514,17 +1497,20 @@ const ReportsPage: React.FC = () => {
           />
           <p className="note">
             الوقت يُجمَع من نبضة كل 30 ثانية أثناء بقاء الصفحة مفتوحة، ويُحتسب لكل مستخدم على حدة.
+            الزيارات بلا هوية تظهر كسطر «زائر غير مسجّل»، وعدد «المستخدمون» في الجدول يعدّ
+            الأشخاص المعروفين فقط.
           </p>
         </div>
       )}
 
       <div className="card" style={{ marginTop: 12 }}>
-        <h3>الوقت لكل مستخدم حسب النوع</h3>
+        <h3>كم دقيقة قضى كل شخص؟ (حسب النوع)</h3>
         <div className="tabs" style={{ marginBottom: 10 }}>
           {([
-            ['letter', 'الحروف'],
-            ['number', 'الأعداد'],
-            ['awareness', 'التوعية'],
+            ['arabic', CONTENT_COURSE_LABELS.arabic],
+            ['english', CONTENT_COURSE_LABELS.english],
+            ['math', CONTENT_COURSE_LABELS.math],
+            ['awareness', CONTENT_COURSE_LABELS.awareness],
           ] as const).map(([value, label]) => (
             <button
               key={value}
@@ -1548,7 +1534,7 @@ const ReportsPage: React.FC = () => {
             'متوسط الوقت للزيارة',
           ]}
           rows={typeUserRows
-            .filter((row) => (row.contentType || 'letter') === userType)
+            .filter((row) => row.course === userType)
             .map((row) => [
               row.name || 'مستخدم',
               row.nationalNumber || '—',
@@ -1562,25 +1548,29 @@ const ReportsPage: React.FC = () => {
           empty="لا توجد زيارات لهذا النوع في هذه الفترة."
         />
         <p className="note">
-          مجموع الوقت لكل مستخدم داخل النوع المختار، مرتّبًا من الأطول مدةً. اضغط «عرض» في جدول
-          المحتوى أعلاه لمعرفة أي محتوى بالضبط استخدمه المستخدم.
+          الوقت لكل شخص داخل النوع المختار، الأطول وقتًا أولًا. زر «عرض» في جدول المحتوى أعلاه
+          يفتح لك ما استعمله بالضبط.
         </p>
       </div>
 
       <div className="card" style={{ marginTop: 12 }}>
-        <h3>زيارات المحتوى حسب النوع</h3>
+        <h3>كم مرة زُرع كل نوع من المحتوى؟</h3>
         <Bars
-          rows={contentViews.types.map((row) => [
-            row.contentType === 'letter' ? 'الحروف' : row.contentType === 'number' ? 'الأعداد' : 'التوعية',
-            row.views,
-            `${n(row.views)} زيارة · ${n(row.viewers)} مستخدم`,
-          ])}
-          max={Math.max(...contentViews.types.map((row) => row.views), 1)}
+          rows={(['arabic', 'english', 'math', 'awareness'] as ContentCourse[])
+            .map(
+              (course): [string, number, string] => [
+                CONTENT_COURSE_LABELS[course],
+                contentCourseStats.get(course)?.views || 0,
+                `${n(contentCourseStats.get(course)?.views || 0)} زيارة · ${n(contentCourseStats.get(course)?.items || 0)} عنصر`,
+              ]
+            )
+            .filter((row) => row[1] > 0)}
+          max={Math.max(...Array.from(contentCourseStats.values()).map((row) => row.views), 1)}
         />
       </div>
 
       <div className="card" style={{ marginTop: 12 }}>
-        <h3>أعلى المحتوى تقييمًا</h3>
+        <h3>أفضل المحتوى تقييمًا</h3>
         <Bars
           rows={[...contentViews.items]
             .filter((row) => row.ratingsCount > 0)
@@ -1600,10 +1590,10 @@ const ReportsPage: React.FC = () => {
   const viewFeedback = (
     <>
       <div className="grid">
-        <Kpi label="إجمالي الطلبات والتحديثات" value={n(notifications.length)} />
-        <Kpi label="بانتظار الرد" value={n(pendingRequests.length)} hint="بحاجة لمتابعة" />
+        <Kpi label="كل الطلبات والتحديثات" value={n(notifications.length)} />
+        <Kpi label="بانتظار القرار" value={n(pendingRequests.length)} hint="بحاجة لمتابعة" />
         <Kpi label="تمت المعالجة" value={n(resolvedRequests.length)} hint="موافقة أو رفض" />
-        <Kpi label="تحديثات ملف مسجّلة" value={n(updates.length)} />
+        <Kpi label="تعديلات على الملفات" value={n(updates.length)} />
       </div>
       <div className="grid g2" style={{ marginTop: 12 }}>
         <div className="card">
@@ -1654,13 +1644,16 @@ const ReportsPage: React.FC = () => {
   const viewUsers = (
     <>
       <div className="grid">
-        <Kpi label="مستخدمو الدليل" value={n(directory.length)} />
-        <Kpi label="نشطون خلال الفترة" value={n(activeUsers)} hint={`${directory.length > 0 ? Math.round((activeUsers / directory.length) * 100) : 0}% من الدليل`} />
-        <Kpi label="غير نشطين" value={n(inactiveUsers)} hint="بلا دخول في الفترة" />
-        <Kpi label="متوسط الدخول لكل مستخدم" value={n(activeUsers > 0 ? Math.round(totalLogins / activeUsers) : 0)} />
+        <Kpi label="حسابات الدليل" value={n(directory.length)} />
+        <Kpi label="دخلوا خلال الفترة" value={n(activeUsers)} hint={`${directory.length > 0 ? Math.round((activeUsers / directory.length) * 100) : 0}% من الدليل`} />
+        <Kpi label="لم يدخلوا" value={n(inactiveUsers)} hint="بلا دخول في الفترة" />
+        <Kpi
+          label="متوسط المرّات لكل شخص"
+          value={n(activeUsers > 0 ? Math.round(totalLogins / activeUsers) : 0)}
+        />
       </div>
       <div className="card" style={{ marginTop: 12 }}>
-        <h3>المستخدمون النشطون</h3>
+        <h3>من دخل خلال الفترة</h3>
         <div className="sn">
           {['الكل', 'معلم', 'ولي أمر', 'طالب', 'مشرف'].map((label) => (
             <button
@@ -1674,7 +1667,7 @@ const ReportsPage: React.FC = () => {
           ))}
         </div>
         <Table
-          head={['#', 'الاسم', 'النوع', 'المدرسة', 'المديرية', 'الهاتف', 'عدد الدخولات', 'آخر دخول']}
+          head={['#', 'الاسم', 'النوع', 'المدرسة', 'المديرية', 'الهاتف', 'مرّات الدخول', 'آخر دخول']}
           rows={users.slice(0, 60).map((user, index) => {
             const record = directoryByNumber.get(user.nationalNumber);
             return [
@@ -1702,11 +1695,11 @@ const ReportsPage: React.FC = () => {
   const viewLogins = (
     <>
       <div className="grid">
-        <Kpi label="عمليات الدخول" value={n(totalLogins)} />
-        <Kpi label="أيام فيها نشاط" value={n(daily.length)} />
+        <Kpi label="مجموع مرّات الدخول" value={n(totalLogins)} />
+        <Kpi label="أيام فيها دخول" value={n(daily.length)} />
         <Kpi label="أعلى يوم" value={n(busiest ? busiest.count : 0)} hint={busiest ? formatArabicDate(busiest.day) : ''} />
         <Kpi
-          label="متوسط الدخول اليومي"
+          label="متوسط المرّات في اليوم"
           value={n(daily.length > 0 ? Math.round(totalLogins / daily.length) : 0)}
         />
       </div>
@@ -1718,7 +1711,7 @@ const ReportsPage: React.FC = () => {
         <div className="card">
           <h3>عمليات الدخول الأخيرة</h3>
           <Table
-            head={['المستخدم', 'المدرسة', 'الوقت']}
+            head={['المستخدم', 'المدرسة', 'وقت الدخول']}
             rows={[...events]
               .sort((a, b) => new Date(b.timestamp || 0).getTime() - new Date(a.timestamp || 0).getTime())
               .slice(0, 12)
@@ -1752,7 +1745,7 @@ const ReportsPage: React.FC = () => {
               {issue.action}
             </button>,
           ]),
-          ['غير نشطين خلال الفترة', n(inactiveUsers), `${directory.length > 0 ? Math.round((inactiveUsers / directory.length) * 100) : 0}%`, '—'],
+          ['لم يدخلوا خلال الفترة', n(inactiveUsers), `${directory.length > 0 ? Math.round((inactiveUsers / directory.length) * 100) : 0}%`, '—'],
         ]}
       />
       <p className="note">تُحسب المشاكل من دليل المستخدمين الحالي مباشرةً.</p>

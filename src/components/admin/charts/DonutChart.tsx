@@ -9,6 +9,8 @@ export interface DonutSlice {
 
 interface DonutChartProps {
   data: DonutSlice[];
+  /** Overrides the centre figure — pass the KPI total so the two never disagree. */
+  centerValue?: number;
   centerLabel?: string;
   valueLabel?: string;
   colors?: string[];
@@ -32,6 +34,7 @@ const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
 const DonutChart: React.FC<DonutChartProps> = ({
   data,
+  centerValue,
   centerLabel = 'Total',
   valueLabel = 'logins',
   colors = DEFAULT_COLORS,
@@ -87,7 +90,7 @@ const DonutChart: React.FC<DonutChartProps> = ({
           </circle>
         ))}
         <text x="100" y="94" textAnchor="middle" className="donut-center-number">
-          {formatNumber(total)}
+          {formatNumber(centerValue === undefined ? total : centerValue)}
         </text>
         <text x="100" y="112" textAnchor="middle" className="donut-center-label">
           {centerLabel}
