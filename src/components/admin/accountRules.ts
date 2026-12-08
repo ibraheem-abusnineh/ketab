@@ -11,12 +11,15 @@
  *
  * Rules encoded here:
  *   - one event === one login.
- *   - internal/guest accounts (QRA, dev team, زيارة عامة, developer,
- *     qra-employ, guest, GUEST_*) are excluded from every figure except
- *     the raw users list.
+ *   - administration accounts (QRA, dev team, developer, qra-employ) are
+ *     excluded from every figure. Guest accounts are NOT: they are real
+ *     visitors who signed in with a name and a phone number, and they make
+ *     up most of the traffic.
  *   - "school" is the account's school, normalised so spelling variants of
- *     the same school collapse into one row.
+ *     the same school collapse into one row. Guests, who never named a
+ *     school, are bucketed apart instead of being counted as one.
  */
+import { normalizeSchoolName } from '../../data/schoolDirectory';
 
 /** Schools whose accounts are internal, not real learners. */
 export const INTERNAL_SCHOOLS = ['QRA', 'dev team', 'زيارة عامة'];
@@ -38,22 +41,22 @@ export interface LoginEventLike {
   name?: string;
   school?: string;
   timestamp?: string | null;
+  /** Authoritative Asia/Amman calendar day (YYYY-MM-DD) when the server sent it. */
+  date?: string;
 }
 
 /**
- * True when the account must not be counted in any statistic.
- * Mirrors the server's own exclusion list so /api/users and the
- * aggregates agree.
+ * The Asia/Amman calendar day for a timestamp.
+ *
+ * Slicing the ISO string gives the UTC day, which is a different day for
+ * every login between 00:00 and 03:00 Amman. That made the daily chart
+ * disagree with the KPI beside it.
  */
-export const isInternalUser = (user: AccountLike): boolean => {
-  const school = (user.school || '').trim();
-  const role = (user.role || '').trim();
-  const number = (user.nationalNumber || '').trim();
-  if (INTERNAL_SCHOOLS.includes(school)) return true;
-  if (INTERNAL_ROLES.includes(role)) return true;
-  if (number.startsWith('GUEST_')) return true;
-  return false;
-};
+export function ammanDay(timestamp: string): string {
+  const instant = new Date(timestamp);
+  if (Number.isNaN(instant.getTime())) return '';
+  return instant.toLocaleDateString('en-CA', { timeZone: 'Asia/Amman' });
+}
 
 /** Schools whose accounts are administration, not learners. */
 export const ADMIN_SCHOOLS = ['QRA', 'dev team'];
@@ -77,7 +80,7 @@ export const countRegisteredUsers = (directory: AccountLike[]): number =>
   directory.filter((user) => !isAdminUser(user)).length;
 
 /**
- * Drop logins belonging to internal/guest accounts.
+ * Drop logins belonging to administration accounts.
  *
  * Role and school come from the directory (authoritative); the event's own
  * school string is only a fallback, because events are written at login
@@ -102,23 +105,55 @@ export interface SchoolAggregate {
   school: string;
   loginCount: number;
   uniqueUsers: number;
+  /** True for the guest bucket — real visitors who never named a school. */
+  isGuestBucket?: boolean;
+}
+
+/**
+ * Guests sign in with a name and a phone instead of a national number, so
+ * the server files them under this placeholder school. It is not a school,
+ * so it is bucketed apart and excluded from the school counts — otherwise
+ * it would top the "most active schools" chart and inflate the totals.
+ */
+export const GUEST_SCHOOL_BUCKET = 'زوار بلا مدرسة';
+const GUEST_SCHOOL_NAMES = ['زيارة عامة'];
+
+/** Normalised grouping key for a school name (spelling variants collapse). */
+export function schoolKey(name: string): string {
+  return normalizeSchoolName(name || '').trim();
 }
 
 /** Logins and distinct users per school, most active first. */
 export function aggregateSchools(events: LoginEventLike[]): SchoolAggregate[] {
-  const map = new Map<string, { loginCount: number; users: Set<string> }>();
+  const map = new Map<
+    string,
+    { label: string; counts: Map<string, number>; loginCount: number; users: Set<string> }
+  >();
   events.forEach((event) => {
-    const name = (event.school || 'غير معروف').trim() || 'غير معروف';
-    const entry = map.get(name) || { loginCount: 0, users: new Set<string>() };
+    const raw = (event.school || 'غير معروف').trim() || 'غير معروف';
+    const isGuest = GUEST_SCHOOL_NAMES.includes(raw);
+    const label = isGuest ? GUEST_SCHOOL_BUCKET : raw.replace(/^مدرسة\s+/, '');
+    // Spelling variants of one school must land on one row, so group by the
+    // normalised name but keep the friendliest original as the label.
+    const key = isGuest ? GUEST_SCHOOL_BUCKET : schoolKey(raw) || label;
+    const entry =
+      map.get(key) ||
+      { label, counts: new Map<string, number>(), loginCount: 0, users: new Set<string>() };
     entry.loginCount += 1;
     entry.users.add(event.nationalNumber);
-    map.set(name, entry);
+    entry.counts.set(label, (entry.counts.get(label) || 0) + 1);
+    // The most-used spelling wins the label.
+    if ((entry.counts.get(label) || 0) > (entry.counts.get(entry.label) || 0)) {
+      entry.label = label;
+    }
+    map.set(key, entry);
   });
   return Array.from(map.entries())
-    .map(([school, value]) => ({
-      school,
+    .map(([key, value]) => ({
+      school: value.label,
       loginCount: value.loginCount,
       uniqueUsers: value.users.size,
+      isGuestBucket: key === GUEST_SCHOOL_BUCKET,
     }))
     .sort((a, b) => b.loginCount - a.loginCount);
 }
@@ -167,17 +202,21 @@ export function aggregateUsers(
 }
 
 /** Schools that hold at least one learner account, spelling variants merged. */
-export function countRegisteredSchools(
-  directory: AccountLike[],
-  normalize: (name: string) => string
-): number {
+export function countRegisteredSchools(directory: AccountLike[]): number {
   const names = new Set<string>();
   directory.forEach((user) => {
     if (isAdminUser(user)) return;
-    const school = normalize(user.school || '').trim();
+    const raw = (user.school || '').trim();
+    if (GUEST_SCHOOL_NAMES.includes(raw)) return; // never named a school
+    const school = schoolKey(raw);
     if (school) names.add(school);
   });
   return names.size;
+}
+
+/** Schools that actually had logins, excluding the guest bucket. */
+export function countActiveSchools(schools: SchoolAggregate[]): number {
+  return schools.filter((school) => !school.isGuestBucket).length;
 }
 
 export interface DayAggregate {
@@ -196,7 +235,8 @@ export function aggregateDaily(events: LoginEventLike[]): DayAggregate[] {
   const counts = new Map<string, number>();
   events.forEach((event) => {
     if (!event.timestamp) return;
-    const day = event.timestamp.slice(0, 10);
+    const day = event.date || ammanDay(event.timestamp);
+    if (!day) return;
     counts.set(day, (counts.get(day) || 0) + 1);
   });
   return Array.from(counts.entries())
@@ -232,8 +272,6 @@ export function aggregateHourly(events: LoginEventLike[]): HourAggregate[] {
     .sort((a, b) => a.hour - b.hour);
 }
 
-/** Total logins across a filtered event list. */
-export const countLogins = (events: LoginEventLike[]): number => events.length;
 
 /**
  * Logins per day, including days with no activity so the mean is taken

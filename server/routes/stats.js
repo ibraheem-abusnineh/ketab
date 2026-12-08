@@ -40,6 +40,10 @@ function dayRecordToEvents(record) {
   for (let i = 0; i < count; i++) {
     events.push({
       timestamp: record.lastSeenAt || null,
+      // The authoritative calendar day (Asia/Amman, ADR-0004). Clients that
+      // bucket events by day must use this, not the UTC date of the
+      // timestamp — a login at 01:00 Amman is the previous day in UTC.
+      date: record.date || '',
       nationalNumber: record.nationalNumber,
       name: record.name || '',
       school: record.school || '',
@@ -165,7 +169,10 @@ function createStatsRouter(store) {
         // `rowViews` already includes the unidentified hits, so the named
         // share is the remainder — otherwise anonymous views get counted
         // twice and the parts add up to more than the whole.
-        const viewers = row.viewers || [];
+        // Rows written before anonymous hits were tracked separately still
+        // list 'anonymous' among the viewers, which would credit it a share
+        // of the named viewers' visits.
+        const viewers = (row.viewers || []).filter((viewer) => viewer !== 'anonymous');
         const anonViews = Math.min(Number(row.anonymousViews) || 0, rowViews);
         const namedViews = Math.max(0, rowViews - anonViews);
 

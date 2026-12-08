@@ -1,8 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { apiFetch } from '../../../utils/api';
 import { buildQuery, getJson, UsersResponse, VisitsResponse } from '../api';
-import { normalizeSchoolName } from '../../../data/schoolDirectory';
-import { DailyPoint, HourlyPoint, SchoolStat, UserHistoryRow, VisitEvent } from '../types';
+import { DailyPoint, HourlyPoint, UserHistoryRow, VisitEvent } from '../types';
 import {
   Banner,
   Kpi,
@@ -14,7 +13,9 @@ import {
 import {
   aggregateHourly,
   aggregateSchools,
+  SchoolAggregate,
   aggregateUsers,
+  countActiveSchools,
   countRegisteredSchools,
   countRegisteredUsers,
   dailySpan,
@@ -148,9 +149,8 @@ const StatisticsPage: React.FC = () => {
   const [period, setPeriod] = useState<PeriodType>('all');
   const [customStart, setCustomStart] = useState('');
   const [customEnd, setCustomEnd] = useState('');
-  const [totalVisits, setTotalVisits] = useState(0);
   const [filteredCount, setFilteredCount] = useState(0);
-  const [schools, setSchools] = useState<SchoolStat[]>([]);
+  const [schools, setSchools] = useState<SchoolAggregate[]>([]);
   const [userHistory, setUserHistory] = useState<UserHistoryRow[]>([]);
   const [daily, setDaily] = useState<DailyPoint[]>([]);
   const [hourly, setHourly] = useState<HourlyPoint[]>([]);
@@ -184,15 +184,8 @@ const StatisticsPage: React.FC = () => {
       const directory = directoryData.users || [];
       const events = filterActivityEvents(visitRows.visits || [], directory);
 
-      setTotalVisits(events.length);
       setDirectory(directory);
-      setSchools(
-        aggregateSchools(events).map((row) => ({
-          school: row.school,
-          visitCount: row.loginCount,
-          uniqueUsers: row.uniqueUsers,
-        }))
-      );
+      setSchools(aggregateSchools(events));
       setUserHistory(
         aggregateUsers(events, directory).map((row) => ({
           nationalNumber: row.nationalNumber,
@@ -227,7 +220,7 @@ const StatisticsPage: React.FC = () => {
   const registeredUsers = useMemo(() => countRegisteredUsers(directory), [directory]);
   /** Schools that hold at least one learner account (independent of logins). */
   const registeredSchools = useMemo(
-    () => countRegisteredSchools(directory, normalizeSchoolName),
+    () => countRegisteredSchools(directory),
     [directory]
   );
 
@@ -275,7 +268,7 @@ const StatisticsPage: React.FC = () => {
     }
   };
 
-  if (loading && totalVisits === 0 && daily.length === 0) {
+  if (loading && filteredCount === 0 && daily.length === 0) {
     return <Loading label="جارٍ عدّ عمليات الدخول" />;
   }
 
@@ -353,7 +346,7 @@ const StatisticsPage: React.FC = () => {
         />
         <Kpi
           label="مدارس سجّلت دخولًا"
-          value={formatNumber(schools.length)}
+          value={formatNumber(countActiveSchools(schools))}
           hint="خلال الفترة المحددة"
         />
         <Kpi
@@ -390,7 +383,7 @@ const StatisticsPage: React.FC = () => {
           <DonutChart
             data={schools.map((school) => ({
               label: school.school,
-              value: school.visitCount,
+              value: school.loginCount,
             }))}
             centerValue={filteredCount}
             centerLabel="مرّات دخول"
@@ -405,7 +398,7 @@ const StatisticsPage: React.FC = () => {
           <BarChart
             data={schools.slice(0, 9).map((school) => ({
               label: school.school || 'غير معروف',
-              value: school.visitCount,
+              value: school.loginCount,
               meta: `${school.uniqueUsers} شخص مختلف`,
             }))}
             valueLabel="عمليات الدخول"

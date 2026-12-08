@@ -39,9 +39,6 @@
      The mono family is kept for genuinely numeric/code surfaces below. */
   --admin-label: 'Noto Sans Arabic', 'IBM Plex Sans', sans-serif;
   --admin-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-  /* Numerals in tables and charts: keep tabular figures, drop the monospace
-     look for Arabic-adjacent text. */
-  --admin-num: 'IBM Plex Sans', 'Noto Sans Arabic', sans-serif;
   --admin-grid: rgba(23, 27, 25, 0.035);
   /* أصواتٌ تُرى — report template palette */
   --rt-maroon: #8b2f3c;

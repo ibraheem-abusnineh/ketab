@@ -41,7 +41,7 @@ interface ImportResult {
 
 const ENTITY_LABELS: Record<string, string> = {
   users: 'المستخدمون',
-  visits: 'الزيارات / الدخولات',
+  visits: 'مرّات الدخول',
   notifications: 'الإشعارات',
   courses: 'المقررات',
   admin: 'بيانات مدير النظام',
@@ -109,7 +109,7 @@ const DataPage: React.FC = () => {
       URL.revokeObjectURL(url);
       setNotice(
         `تم تنزيل النسخة الاحتياطية · المستخدمون: ${formatNumber(data.backup.counts.users)} · ` +
-          `عمليات الدخول: ${formatNumber(data.backup.counts.totalVisits)}` +
+          `مرّات الدخول: ${formatNumber(data.backup.counts.totalVisits)}` +
           (includeAdmin ? ' · بيانات مدير النظام مشمولة' : '')
       );
       setTimeout(() => setNotice(''), 6000);
@@ -214,7 +214,7 @@ const DataPage: React.FC = () => {
 
       <div className="kpi-grid">
         <Kpi
-          label="المستخدمون في الدليل"
+          label="حسابات على المنصة"
           value={formatNumber(summary?.users || 0)}
           hint="مُستعادة من نسخة users.json احتياطية"
         />

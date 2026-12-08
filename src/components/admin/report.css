@@ -62,7 +62,7 @@
 .rt .md.s{display:flex}
 .rt .md .card{width:min(420px,100%)}
 .rt .md input,.rt .md select{width:100%;margin:4px 0 10px;padding:8px;border:1px solid var(--b);border-radius:8px;background:var(--c);color:var(--t)}
-.rt .hm{display:grid;grid-template-columns:50px repeat(8,1fr);gap:3px;font-size:11px;text-align:center}
+.rt .hm{display:grid;grid-template-columns:50px repeat(8,1fr);gap:3px;font-size:12px;text-align:center}
 .rt .hm div{padding:6px 0;border-radius:4px}
 .rt .sn{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
 .rt .sn button{border:1px solid var(--b);background:var(--c);color:var(--t);padding:6px 11px;border-radius:20px;cursor:pointer;font:inherit;font-size:13px}

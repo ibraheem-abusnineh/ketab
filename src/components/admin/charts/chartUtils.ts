@@ -49,7 +49,7 @@ export function shortDay(day: string): string {
 }
 
 /** Axis label: day + month, so a date is readable without the year. */
-export function axisDay(day: string, totalPoints: number): string {
+export function axisDay(day: string): string {
   const date = new Date(`${day}T12:00:00`);
   if (Number.isNaN(date.getTime())) return day;
   // Always show day and month — a bare "14" is ambiguous across months.

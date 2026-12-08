@@ -13,8 +13,9 @@
  * for its exercise.
  */
 import { AWARENESS_VIDEOS } from '../../data/awarenessVideos';
+import { CourseType } from '../../utils/courseState';
 
-export type ContentCourse = 'arabic' | 'english' | 'math' | 'awareness';
+export type ContentCourse = CourseType;
 
 export const CONTENT_COURSE_LABELS: Record<ContentCourse, string> = {
   arabic: 'العربية',
@@ -32,13 +33,13 @@ export function contentCourse(contentType: string, contentId: string): ContentCo
 }
 
 /** The Arabic title of an awareness clip, matched on its file path. */
-export function awarenessTitle(contentId: string): string {
+function awarenessTitle(contentId: string): string {
   const found = AWARENESS_VIDEOS.find((video) => video.src === contentId);
   return found ? found.titleAr : '';
 }
 
 /** The exercise itself, in Arabic — e.g. «حرف عربي», «رقم», «مقطع: الإدمان». */
-export function contentExercise(contentType: string, contentId: string): string {
+function contentExercise(contentType: string, contentId: string): string {
   if (contentType === 'number') return 'رقم';
   if (contentType === 'awareness') {
     const title = awarenessTitle(contentId);
@@ -48,7 +49,7 @@ export function contentExercise(contentType: string, contentId: string): string 
 }
 
 /** The specific item — the letter, the number, or nothing for a clip. */
-export function contentItem(contentType: string, contentId: string): string {
+function contentItem(contentType: string, contentId: string): string {
   if (contentType === 'awareness') return awarenessTitle(contentId) || 'مقطع توعية';
   return String(contentId || '').replace(/^en:/, '');
 }

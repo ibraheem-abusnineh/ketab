@@ -20,5 +20,3 @@ export const AWARENESS_VIDEOS: AwarenessVideo[] = [
     titleAr: 'حمايتك من الإجهاد مع تزايد الحرارة',
   },
 ];
-
-export default AWARENESS_VIDEOS;

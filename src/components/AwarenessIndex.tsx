@@ -9,8 +9,6 @@ import { AWARENESS_VIDEOS } from '../data/awarenessVideos';
 import { useContentView } from '../hooks/useContentView';
 import { useContentTime } from '../hooks/useContentTime';
 
-
-
 const AwarenessIndex: React.FC = () => {
   const { courses: availability } = useCourseAvailability();
   const [course] = useCourseState();

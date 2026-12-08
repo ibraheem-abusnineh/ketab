@@ -70,7 +70,7 @@ export interface PageHeaderProps {
 export const PageHeader: React.FC<PageHeaderProps> = ({ title, description, actions }) => (
   <header className="page-head">
     <div>
-      <h2>{title}</h2>
+      {title && <h2>{title}</h2>}
       {description && <p>{description}</p>}
     </div>
     {actions && <div className="page-head__actions">{actions}</div>}

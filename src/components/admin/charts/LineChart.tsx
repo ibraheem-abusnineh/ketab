@@ -216,7 +216,7 @@ const LineChart: React.FC<LineChartProps> = ({
           textAnchor={index === 0 ? 'start' : index === data.length - 1 ? 'end' : 'middle'}
           className="chart-axis-text"
         >
-          {axisDay(data[index].label, data.length)}
+          {axisDay(data[index].label)}
         </text>
       ))}
 

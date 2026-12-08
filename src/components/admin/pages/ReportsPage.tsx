@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import '../report.css';
-import { buildQuery, getJson, ReportsUserResponse, UsersResponse, VisitsResponse } from '../api';
+import { buildQuery, getJson, UsersResponse, VisitsResponse } from '../api';
 import { DailyPoint } from '../types';
 import { Loading } from '../ui';
 import { axisDay } from '../charts/chartUtils';
@@ -12,7 +12,9 @@ import {
 import {
   aggregateDaily,
   aggregateSchools,
+  SchoolAggregate,
   aggregateUsers,
+  countActiveSchools,
   countRegisteredSchools,
   dailySpan,
   filterActivityEvents,
@@ -191,7 +193,7 @@ function renderPrintLine(rows: DailyPoint[], logins: number[]): string {
       (index) =>
         `<text x="${xFor(index)}" y="${height - 6}" text-anchor="${
           index === 0 ? 'start' : index === rows.length - 1 ? 'end' : 'middle'
-        }" font-family="Tahoma" font-size="9" fill="#7a6a6d">${axisDay(rows[index].day, rows.length)}</text>`
+        }" font-family="Tahoma" font-size="9" fill="#7a6a6d">${axisDay(rows[index].day)}</text>`
     )
     .join('');
 
@@ -296,7 +298,7 @@ const DualLine: React.FC<{ a: number[]; b: number[]; labels: string[] }> = ({ a,
         {labels.map((label, index) => (
           <g key={`pt-${label}`}>
             <circle cx={xFor(index)} cy={yFor(b[index] || 0)} r="2.6" fill={MAROON}>
-              <title>{`${label} — ${b[index] || 0} مستخدمًا نشطًا`}</title>
+              <title>{`${label} — ${b[index] || 0} أشخاص دخلوا`}</title>
             </circle>
             <circle cx={xFor(index)} cy={yFor(a[index] || 0)} r="2.6" fill="#d9b800">
               <title>{`${label} — ${a[index] || 0} عملية دخول`}</title>
@@ -312,7 +314,7 @@ const DualLine: React.FC<{ a: number[]; b: number[]; labels: string[] }> = ({ a,
             textAnchor="middle"
             fill="currentColor"
           >
-            {axisDay(labels[index], labels.length)}
+            {axisDay(labels[index])}
           </text>
         ))}
       </svg>
@@ -340,12 +342,8 @@ const DualLine: React.FC<{ a: number[]; b: number[]; labels: string[] }> = ({ a,
    and this page cannot disagree about what a login is. These thin wrappers
    only adapt the shared results to the shapes this page renders. */
 
-function toSchoolReports(evts: VisitsResponse['visits']): SchoolReport[] {
-  return aggregateSchools(evts).map((row) => ({
-    school: row.school,
-    loginCount: row.loginCount,
-    uniqueUsers: row.uniqueUsers,
-  }));
+function toSchoolReports(evts: VisitsResponse['visits']): SchoolAggregate[] {
+  return aggregateSchools(evts);
 }
 
 function toUserReports(evts: VisitsResponse['visits'], directory: DirectoryUser[]): UserReport[] {
@@ -479,8 +477,7 @@ const ReportsPage: React.FC = () => {
     try {
       setLoading(true);
       const query = buildQuery({ startDate: range.startDate, endDate: range.endDate });
-      const [userData, usersData, visitsData, notificationsData, courseData, viewsData] = await Promise.all([
-        getJson<ReportsUserResponse>(`/api/reports/by-user${query}`),
+      const [usersData, visitsData, notificationsData, courseData, viewsData] = await Promise.all([
         getJson<UsersResponse>('/api/users'),
         getJson<VisitsResponse>(`/api/stats/visits${query}`),
         getJson<{ notifications: typeof notifications }>('/api/admin/notifications'),
@@ -497,7 +494,7 @@ const ReportsPage: React.FC = () => {
       const activityEvents = filterActivityEvents(visitsData.visits || [], directory);
 
       setSchools(toSchoolReports(activityEvents));
-      setUsers(userData.data || []);
+      setUsers(toUserReports(activityEvents, directory));
       setDaily(dailySpan(activityEvents, range.startDate || undefined, range.endDate || undefined));
       setEvents(activityEvents);
       setFullRoster(usersData.users || []);
@@ -754,7 +751,7 @@ const ReportsPage: React.FC = () => {
   const activeUsers = users.length;
   /** Same definition (and same normalisation) as the statistics page. */
   const registeredSchools = useMemo(
-    () => countRegisteredSchools(directory, normalizeSchoolName),
+    () => countRegisteredSchools(directory),
     [directory]
   );
   const busiest = useMemo(
@@ -1070,13 +1067,18 @@ const ReportsPage: React.FC = () => {
           value={n(totalLogins)}
           hint="كل مرة دخل فيها أي مستخدم"
         />
-        <Kpi label="حسابات على المنصة" value={n(directory.length)} hint="أهل وزوّار" />
+        <Kpi
+          label="أشخاص دخلوا المنصة"
+          value={n(activeUsers)}
+          hint="لديهم دخول واحد على الأقل"
+        />
+        <Kpi label="حسابات على المنصة" value={n(directory.length)} hint="أهل أم زائر" />
         <Kpi
           label="مدارس مسجّلة"
           value={n(registeredSchools)}
           hint="لديها حسابات على المنصة"
         />
-        <Kpi label="مدارس سجّلت دخولًا" value={n(schools.length)} hint="خلال الفترة المحددة" />
+        <Kpi label="مدارس سجّلت دخولًا" value={n(countActiveSchools(schools))} hint="خلال الفترة المحددة" />
         <Kpi
           label="متوسط المرّات في اليوم"
           value={n(daily.length > 0 ? Math.round(totalLogins / daily.length) : 0)}
@@ -1108,7 +1110,7 @@ const ReportsPage: React.FC = () => {
         <Kpi
           label="المدارس"
           value={n(directorateRows.reduce((sum, row) => sum + row.schoolsCount, 0))}
-          hint="مدارس مسجّلة في المديريات"
+          hint="لها حسابات في هذه المديريات"
         />
         <Kpi label="حسابات" value={n(directory.length)} hint="حسب الفلاتر الحالية" />
         <Kpi label="مرّات الدخول" value={n(totalLogins)} hint="حسب الفلاتر الحالية" />
@@ -1644,8 +1646,8 @@ const ReportsPage: React.FC = () => {
   const viewUsers = (
     <>
       <div className="grid">
-        <Kpi label="حسابات الدليل" value={n(directory.length)} />
-        <Kpi label="دخلوا خلال الفترة" value={n(activeUsers)} hint={`${directory.length > 0 ? Math.round((activeUsers / directory.length) * 100) : 0}% من الدليل`} />
+        <Kpi label="حسابات على المنصة" value={n(directory.length)} />
+        <Kpi label="أشخاص دخلوا" value={n(activeUsers)} hint={`${directory.length > 0 ? Math.round((activeUsers / directory.length) * 100) : 0}% من الدليل`} />
         <Kpi label="لم يدخلوا" value={n(inactiveUsers)} hint="بلا دخول في الفترة" />
         <Kpi
           label="متوسط المرّات لكل شخص"
@@ -1696,7 +1698,7 @@ const ReportsPage: React.FC = () => {
     <>
       <div className="grid">
         <Kpi label="مجموع مرّات الدخول" value={n(totalLogins)} />
-        <Kpi label="أيام فيها دخول" value={n(daily.length)} />
+        <Kpi label="أيام فيها دخول" value={n(daily.filter((point) => point.count > 0).length)} />
         <Kpi label="أعلى يوم" value={n(busiest ? busiest.count : 0)} hint={busiest ? formatArabicDate(busiest.day) : ''} />
         <Kpi
           label="متوسط المرّات في اليوم"

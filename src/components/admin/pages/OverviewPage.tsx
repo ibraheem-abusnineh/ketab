@@ -21,7 +21,7 @@ const OverviewPage: React.FC<OverviewPageProps> = ({
   pendingCount,
   onRefreshInbox,
 }) => {
-  const [totalVisits, setTotalVisits] = useState(0);
+  const [totalLogins, setTotalLogins] = useState(0);
   const [schools, setSchools] = useState<ReturnType<typeof aggregateSchools>>([]);
   const [users, setUsers] = useState<ReturnType<typeof aggregateUsers>>([]);
   const [daily, setDaily] = useState<ReturnType<typeof dailySpan>>([]);
@@ -39,7 +39,7 @@ const OverviewPage: React.FC<OverviewPageProps> = ({
       const directory = directoryData.users || [];
       const events = filterActivityEvents(visitRows.visits || [], directory);
 
-      setTotalVisits(events.length);
+      setTotalLogins(events.length);
       setSchools(aggregateSchools(events));
       setUsers(aggregateUsers(events, directory));
       setDaily(dailySpan(events));
@@ -70,7 +70,7 @@ const OverviewPage: React.FC<OverviewPageProps> = ({
     (best, point) => (point.count > best.count ? point : best),
     { day: '', count: 0 }
   );
-  const avgPerDay = daily.length > 0 ? Math.round(totalVisits / daily.length) : 0;
+  const avgPerDay = daily.length > 0 ? Math.round(totalLogins / daily.length) : 0;
 
   const recent = useMemo(
     () =>
@@ -95,7 +95,7 @@ const OverviewPage: React.FC<OverviewPageProps> = ({
     [notifications]
   );
 
-  if (loading && totalVisits === 0 && daily.length === 0) {
+  if (loading && totalLogins === 0 && daily.length === 0) {
     return <Loading label="جارٍ فتح السجل" />;
   }
 
@@ -134,19 +134,19 @@ const OverviewPage: React.FC<OverviewPageProps> = ({
           <div className="hero-logins__top">
             <div>
               <div className="hero-logins__label">مجموع مرّات الدخول</div>
-              <div className="hero-logins__number">{formatNumber(totalVisits)}</div>
+              <div className="hero-logins__number">{formatNumber(totalLogins)}</div>
               <div className="hero-logins__caption">
                 {startDay
                   ? `من ${formatDate(startDay)} إلى ${formatDate(daily[daily.length - 1].day)}`
                   : 'لا توجد أيام مسجّلة بعد'}
-                {daily.length > 0 ? ` · ${formatNumber(daily.length)} يومًا مسجّلًا` : ''}
+                {daily.length > 0 ? ` · ${formatNumber(daily.length)} يومًا في السجل` : ''}
               </div>
               <div className="hero-stats">
                 <span>
                   <b>{formatNumber(schools.length)}</b> مدرسة
                 </span>
                 <span>
-                  <b>{formatNumber(users.length)}</b> مستخدمًا نشطًا
+                  <b>{formatNumber(users.length)}</b> أشخاص دخلوا
                 </span>
               </div>
               <div className="hero-logins__hint">
@@ -165,9 +165,9 @@ const OverviewPage: React.FC<OverviewPageProps> = ({
             <LineChart
               data={last14}
               height={170}
-              valueLabel="عمليات الدخول"
+              valueLabel="مرّات الدخول"
               xLabel="التاريخ"
-              yLabel="عمليات الدخول"
+              yLabel="مرّات الدخول"
             />
           </div>
         </section>
@@ -202,7 +202,7 @@ const OverviewPage: React.FC<OverviewPageProps> = ({
 
       <div className="kpi-grid">
         <Kpi
-          label="المدارس ذات النشاط"
+          label="مدارس سجّلت دخولًا"
           value={formatNumber(schools.length)}
           hint={schools[0] ? `الأكبر: ${schools[0].school}` : 'لا توجد بيانات مدرسية بعد'}
         />
@@ -212,7 +212,7 @@ const OverviewPage: React.FC<OverviewPageProps> = ({
           hint={users[0] ? `أكثر شخص دخولًا: ${users[0].name}` : 'لا يوجد نشاط للمستخدمين بعد'}
         />
         <Kpi
-          label="متوسط الدخول اليومي"
+          label="متوسط المرّات في اليوم"
           value={formatNumber(avgPerDay)}
           hint={`محسوب على ${formatNumber(daily.length)} يومًا مسجّلًا`}
         />
@@ -228,14 +228,14 @@ const OverviewPage: React.FC<OverviewPageProps> = ({
           <div className="panel__head">
             <div>
               <h3 className="panel__title">النشاط الأخير</h3>
-              <p className="panel__sub">أحدث عمليات الدخول المسجّلة عبر الشبكة.</p>
+              <p className="panel__sub">آخر مرّات الدخول المسجّلة عبر الشبكة.</p>
             </div>
             <button type="button" className="btn btn--sm" onClick={() => onNavigate('history')}>
               سجل الدخول الكامل
             </button>
           </div>
           {recent.length === 0 ? (
-            <EmptyState title="لا توجد عمليات دخول مسجّلة" body="سيظهر النشاط هنا عند تسجيل المستخدمين لدخولهم." />
+            <EmptyState title="لا توجد مرّات دخول مسجّلة" body="سيظهر النشاط هنا عند تسجيل المستخدمين لدخولهم." />
           ) : (
             <div className="activity-list">
               {recent.map((event, index) => (
@@ -303,7 +303,7 @@ const OverviewPage: React.FC<OverviewPageProps> = ({
         <button type="button" className="quick-action" onClick={() => onNavigate('statistics')}>
           <Icon name="chart" size={18} />
           <span className="quick-action__title">الإحصاءات</span>
-          <span className="quick-action__hint">أنماط الزيارات والنشاط</span>
+          <span className="quick-action__hint">مرّات الدخول والأشخاص</span>
         </button>
         <button type="button" className="quick-action" onClick={() => onNavigate('users')}>
           <Icon name="users" size={18} />

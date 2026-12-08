@@ -6,10 +6,9 @@ import {
   countRegisteredUsers,
   filterActivityEvents,
   isAdminUser,
-  isInternalUser,
 } from './accountRules';
 
-const account = (over: Partial<Parameters<typeof isInternalUser>[0]> = {}) => ({
+const account = (over: Partial<Parameters<typeof isAdminUser>[0]> = {}) => ({
   nationalNumber: '9000000001',
   name: 'طالب',
   role: 'parent',
@@ -17,30 +16,23 @@ const account = (over: Partial<Parameters<typeof isInternalUser>[0]> = {}) => ({
   ...over,
 });
 
-describe('accountRules.isInternalUser', () => {
-  test('flags internal schools, internal roles and GUEST_ ids', () => {
-    expect(isInternalUser(account({ school: 'QRA' }))).toBe(true);
-    expect(isInternalUser(account({ school: 'dev team' }))).toBe(true);
-    expect(isInternalUser(account({ school: 'زيارة عامة' }))).toBe(true);
-    expect(isInternalUser(account({ role: 'developer' }))).toBe(true);
-    expect(isInternalUser(account({ role: 'qra-employ' }))).toBe(true);
-    expect(isInternalUser(account({ role: 'guest' }))).toBe(true);
-    expect(isInternalUser(account({ nationalNumber: 'GUEST_123_456' }))).toBe(true);
-  });
-
-  test('keeps real learners and guests', () => {
-    expect(isInternalUser(account())).toBe(false);
-    expect(isInternalUser(account({ role: 'teacher' }))).toBe(false);
-    expect(isInternalUser(account({ role: 'student' }))).toBe(false);
-  });
-
-  test('isAdminUser is narrower: it excludes only administration', () => {
+describe('accountRules.isAdminUser', () => {
+  test('flags the administration accounts', () => {
+    expect(isAdminUser(account({ school: 'QRA' }))).toBe(true);
+    expect(isAdminUser(account({ school: 'dev team' }))).toBe(true);
     expect(isAdminUser(account({ role: 'developer' }))).toBe(true);
     expect(isAdminUser(account({ role: 'qra-employ' }))).toBe(true);
-    expect(isAdminUser(account({ school: 'QRA' }))).toBe(true);
-    // a guest is a real visitor, not administration
+  });
+
+  test('a guest is a real visitor, not administration', () => {
     expect(isAdminUser(account({ role: 'guest', school: 'زيارة عامة' }))).toBe(false);
     expect(isAdminUser(account({ nationalNumber: 'GUEST_1_1' }))).toBe(false);
+  });
+
+  test('keeps real learners', () => {
+    expect(isAdminUser(account())).toBe(false);
+    expect(isAdminUser(account({ role: 'teacher' }))).toBe(false);
+    expect(isAdminUser(account({ role: 'student' }))).toBe(false);
   });
 });
 
@@ -137,7 +129,31 @@ describe('accountRules aggregates stay in sync', () => {
     const schools = aggregateSchools(events);
     const users = aggregateUsers(events, directory);
     expect(users).toHaveLength(3);
-    expect(schools.find((s) => s.school === 'مدرسة أ')?.uniqueUsers).toBe(2);
+    // the «مدرسة » prefix is dropped for display
+    expect(schools.find((s) => s.school === 'أ')?.uniqueUsers).toBe(2);
     expect(schools.reduce((s, r) => s + r.uniqueUsers, 0)).toBe(users.length);
+  });
+
+  test('spelling variants of one school collapse into one row', () => {
+    const events = [
+      { nationalNumber: '1', school: 'الأمل للصم', timestamp: '2026-04-01T08:00:00Z' },
+      { nationalNumber: '2', school: 'مدرسة الأمل للصم', timestamp: '2026-04-01T09:00:00Z' },
+    ];
+    const schools = aggregateSchools(events);
+    expect(schools).toHaveLength(1);
+    expect(schools[0].loginCount).toBe(2);
+    expect(schools[0].uniqueUsers).toBe(2);
+  });
+
+  test('guests are bucketed apart instead of counting as a school', () => {
+    const events = [
+      { nationalNumber: 'GUEST_1', school: 'زيارة عامة', timestamp: '2026-04-01T08:00:00Z' },
+      { nationalNumber: '1', school: 'مدرسة أ', timestamp: '2026-04-01T09:00:00Z' },
+    ];
+    const schools = aggregateSchools(events);
+    const guest = schools.find((s) => s.isGuestBucket);
+    expect(guest).toBeTruthy();
+    expect(guest?.school).toBe('زوار بلا مدرسة');
+    expect(schools.filter((s) => !s.isGuestBucket)).toHaveLength(1);
   });
 });
