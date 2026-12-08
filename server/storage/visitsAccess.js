@@ -247,12 +247,17 @@ function incrementContentView(visitsData, partial) {
   const existing = views.find(
     (row) => row && row.contentType === contentType && row.contentId === contentId && row.date === date
   );
-  const voter = nationalNumber || 'anonymous';
+  const voter = String(nationalNumber || '').trim() || 'anonymous';
   if (existing) {
     existing.views = (Number(existing.views) || 0) + 1;
     existing.lastSeenAt = at || new Date().toISOString();
     if (!Array.isArray(existing.viewers)) existing.viewers = [];
-    if (!existing.viewers.includes(voter)) existing.viewers.push(voter);
+    // Only a named identity is a distinct viewer. Anonymous hits must not
+    // overwrite the real viewer list, which would make the per-user
+    // breakdown claim more unique users than actually exist.
+    if (voter !== 'anonymous') existing.viewers = Array.from(new Set([...existing.viewers, voter]));
+    else existing.anonymousViews = (Number(existing.anonymousViews) || 0) + 1;
+    if (name) existing.name = name;
     return existing;
   }
   const fresh = {
@@ -260,7 +265,8 @@ function incrementContentView(visitsData, partial) {
     contentId,
     date,
     views: 1,
-    viewers: [voter],
+    viewers: voter === 'anonymous' ? [] : [voter],
+    anonymousViews: voter === 'anonymous' ? 1 : 0,
     name: name || '',
     lastSeenAt: at || new Date().toISOString(),
   };

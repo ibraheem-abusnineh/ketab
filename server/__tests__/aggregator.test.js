@@ -104,41 +104,50 @@ describe('aggregator.bySchool', () => {
 });
 
 describe('aggregator.byTime', () => {
-  test('groups day-records by hour (from lastSeenAt) and by day (calendar day)', () => {
-    // Test env runs in Asia/Riyadh (+03:00). We pick lastSeenAt values that
-    // map to distinct LOCAL hours (11, 16) and use explicit date strings for
-    // the daily bucket.
+  test('counts logins (not day-records) and buckets hours in Asia/Amman', () => {
+    // One day-record holds `loginCount` logins. Counting records instead
+    // made this bucket disagree with /api/visit-count for the same period.
+    // 08:30Z and 13:00Z are 11:30 and 16:00 in Asia/Amman (UTC+3).
     const history = [
-      dayRecord({ nationalNumber: 'A1', date: '2026-04-15', lastSeenAt: '2026-04-15T08:30:00Z' }),
-      dayRecord({ nationalNumber: 'A2', date: '2026-04-15', lastSeenAt: '2026-04-15T08:45:00Z' }),
-      dayRecord({ nationalNumber: 'A3', date: '2026-04-15', lastSeenAt: '2026-04-15T13:00:00Z' }),
-      dayRecord({ nationalNumber: 'A4', date: '2026-04-16', lastSeenAt: '2026-04-16T08:00:00Z' }),
+      dayRecord({ nationalNumber: 'A1', date: '2026-04-15', loginCount: 1, lastSeenAt: '2026-04-15T08:30:00Z' }),
+      dayRecord({ nationalNumber: 'A2', date: '2026-04-15', loginCount: 1, lastSeenAt: '2026-04-15T08:45:00Z' }),
+      dayRecord({ nationalNumber: 'A3', date: '2026-04-15', loginCount: 1, lastSeenAt: '2026-04-15T13:00:00Z' }),
+      dayRecord({ nationalNumber: 'A4', date: '2026-04-16', loginCount: 1, lastSeenAt: '2026-04-16T08:00:00Z' }),
     ];
     const result = byTime(history);
     const totalHourly = result.hourly.reduce((s, e) => s + e.count, 0);
     const totalDaily = result.daily.reduce((s, e) => s + e.count, 0);
     expect(totalHourly).toBe(4);
     expect(totalDaily).toBe(4);
-    // Two distinct LOCAL hours (11, 16) — 11 gets 3 day-records, 16 gets 1.
-    expect(result.hourly).toHaveLength(2);
     expect(result.hourly).toEqual([
       { hour: 11, count: 3 },
       { hour: 16, count: 1 },
     ]);
-    // Two distinct days (use the date string directly).
     expect(result.daily).toHaveLength(2);
     expect(result.daily[0].day).toBe('2026-04-15');
     expect(result.daily[1].day).toBe('2026-04-16');
   });
 
+  test('sums loginCount so the daily total equals the login total', () => {
+    const history = [
+      dayRecord({ nationalNumber: 'A1', date: '2026-04-15', loginCount: 3, lastSeenAt: '2026-04-15T08:00:00Z' }),
+      dayRecord({ nationalNumber: 'A2', date: '2026-04-15', loginCount: 2, lastSeenAt: '2026-04-15T09:00:00Z' }),
+    ];
+    const result = byTime(history);
+    const totalDaily = result.daily.reduce((s, e) => s + e.count, 0);
+    const totalHourly = result.hourly.reduce((s, e) => s + e.count, 0);
+    expect(totalDaily).toBe(5);
+    expect(totalHourly).toBe(5);
+  });
+
   test('drops entries without lastSeenAt from the hourly bucket but keeps them in the daily bucket', () => {
-    const valid = dayRecord({ nationalNumber: 'A1', date: '2026-04-15', lastSeenAt: '2026-04-15T08:00:00Z' });
-    const noTs = dayRecord({ nationalNumber: 'X1', date: '2026-04-15' });
+    const valid = dayRecord({ nationalNumber: 'A1', date: '2026-04-15', loginCount: 1, lastSeenAt: '2026-04-15T08:00:00Z' });
+    const noTs = dayRecord({ nationalNumber: 'X1', date: '2026-04-15', loginCount: 1 });
     const result = byTime([valid, noTs]);
     const totalHourly = result.hourly.reduce((s, e) => s + e.count, 0);
     const totalDaily = result.daily.reduce((s, e) => s + e.count, 0);
     expect(totalHourly).toBe(1);
-    expect(totalDaily).toBe(2); // both rows counted in daily
+    expect(totalDaily).toBe(2);
   });
 });
 

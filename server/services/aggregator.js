@@ -115,16 +115,32 @@ function byTime(loginHistory, options = {}) {
 
   filtered.forEach((record) => {
     if (!record || !record.date) return;
+    // One day-record holds `loginCount` logins, not one. Counting records
+    // here made this bucket's total smaller than /api/visit-count and
+    // /api/stats/visits for the same period (221 vs 144 in production).
+    const logins = Number(record.loginCount) || 0;
+    if (logins <= 0) return;
     const day = record.date;
     if (!dailyStats[day]) dailyStats[day] = 0;
-    dailyStats[day] += 1;
+    dailyStats[day] += logins;
 
     if (!record.lastSeenAt) return;
     const instant = new Date(record.lastSeenAt);
     if (isNaN(instant)) return;
-    const hour = instant.getHours();
-    if (!hourlyStats[hour]) hourlyStats[hour] = 0;
-    hourlyStats[hour] += 1;
+    // Bucket in the project's display timezone. `getHours()` used the
+    // host clock, which put every login in the wrong hour (the host runs
+    // UTC while the audience is UTC+3).
+    const hour = Number(
+      new Intl.DateTimeFormat('en-US', {
+        timeZone: DISPLAY_TIMEZONE,
+        hour: 'numeric',
+        hour12: false,
+      }).format(instant)
+    );
+    if (Number.isNaN(hour)) return;
+    const normalized = hour === 24 ? 0 : hour;
+    if (!hourlyStats[normalized]) hourlyStats[normalized] = 0;
+    hourlyStats[normalized] += logins;
   });
 
   const hourly = Object.entries(hourlyStats)

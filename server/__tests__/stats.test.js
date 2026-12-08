@@ -134,4 +134,56 @@ describe('stats router', () => {
       expect(res.body.count).toBe(4);
     });
   });
+
+  describe('GET /api/stats/content-views', () => {
+    const contentFixture = {
+      totalVisits: 0,
+      loginHistory: [],
+      contentViews: [
+        // 5 hits, 2 of them from known people and 3 unidentified
+        { contentType: 'letter', contentId: 'ب', date: '2026-12-01', views: 5, viewers: ['111', '222'], anonymousViews: 3 },
+      ],
+      contentDurations: [
+        { contentType: 'letter', contentId: 'ب', date: '2026-12-01', nationalNumber: '111', name: 'Ahmed', seconds: 90 },
+      ],
+      contentRatings: [],
+    };
+
+    test('headline views equal the sum of the per-user breakdown', async () => {
+      const store = makeStubStore({ visits: contentFixture });
+      ctx = await startApp(mount(store));
+      const res = await asAdmin(ctx, '/api/stats/content-views');
+      expect(res.status).toBe(200);
+      const item = res.body.data.items[0];
+      const accounted = item.users.reduce((sum, u) => sum + u.views, 0);
+      expect(item.views).toBe(5);
+      expect(accounted).toBeCloseTo(5, 5);
+    });
+
+    test('unidentified views show up as an anonymous row', async () => {
+      const store = makeStubStore({ visits: contentFixture });
+      ctx = await startApp(mount(store));
+      const res = await asAdmin(ctx, '/api/stats/content-views');
+      const item = res.body.data.items[0];
+      const anon = item.users.find((u) => u.nationalNumber === 'anonymous');
+      expect(anon).toBeTruthy();
+      expect(anon.views).toBe(3);
+    });
+
+    test('counts distinct named viewers, not raw hits', async () => {
+      const store = makeStubStore({ visits: contentFixture });
+      ctx = await startApp(mount(store));
+      const res = await asAdmin(ctx, '/api/stats/content-views');
+      expect(res.body.data.items[0].viewers).toBe(2);
+    });
+
+    test('reports accumulated duration per user', async () => {
+      const store = makeStubStore({ visits: contentFixture });
+      ctx = await startApp(mount(store));
+      const res = await asAdmin(ctx, '/api/stats/content-views');
+      const item = res.body.data.items[0];
+      expect(item.seconds).toBe(90);
+      expect(item.users.find((u) => u.nationalNumber === '111').seconds).toBe(90);
+    });
+  });
 });

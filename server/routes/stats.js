@@ -154,13 +154,35 @@ function createStatsRouter(store) {
         const item =
           byItem.get(key) ||
           { contentType: row.contentType, contentId: row.contentId, views: 0, viewers: new Set() };
-        item.views += Number(row.views) || 0;
+        const rowViews = Number(row.views) || 0;
+        item.views += rowViews;
         (row.viewers || []).forEach((viewer) => item.viewers.add(viewer));
-        // per-user view counter (viewers are national numbers)
-        (row.viewers || []).forEach((viewer) => {
-          const entry = pushUser(key, viewer, '');
-          if (entry) entry.views += 1;
-        });
+        // Credit the actual view count to the people who made them. The
+        // viewers array only holds distinct identities, so adding 1 per entry
+        // made the drill-down disagree with the headline (8 views shown, 2
+        // accounted for).
+        //
+        // `rowViews` already includes the unidentified hits, so the named
+        // share is the remainder — otherwise anonymous views get counted
+        // twice and the parts add up to more than the whole.
+        const viewers = row.viewers || [];
+        const anonViews = Math.min(Number(row.anonymousViews) || 0, rowViews);
+        const namedViews = Math.max(0, rowViews - anonViews);
+
+        if (viewers.length > 0 && namedViews > 0) {
+          const perViewer = namedViews / viewers.length;
+          viewers.forEach((viewer) => {
+            const entry = pushUser(key, viewer, '');
+            if (entry) entry.views += perViewer;
+          });
+        } else if (viewers.length === 0 && namedViews > 0) {
+          const entry = pushUser(key, 'anonymous', '');
+          if (entry) entry.views += namedViews;
+        }
+        if (anonViews > 0) {
+          const anon = pushUser(key, 'anonymous', '');
+          if (anon) anon.views += anonViews;
+        }
         byItem.set(key, item);
 
         const type =
@@ -189,9 +211,9 @@ function createStatsRouter(store) {
                     : 0,
                 ratingsCount: raters.length,
                 raters,
-                users: (usersByItem.get(key) || []).sort(
-                  (a, b) => b.seconds - a.seconds || b.views - a.views
-                ),
+                users: (usersByItem.get(key) || [])
+                  .map((row) => ({ ...row, views: Math.round(row.views * 10) / 10 }))
+                  .sort((a, b) => b.seconds - a.seconds || b.views - a.views),
               };
             })
             .sort((a, b) => b.views - a.views),
