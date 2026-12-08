@@ -219,9 +219,9 @@ const DataPage: React.FC = () => {
           hint="مُستعادة من نسخة users.json احتياطية"
         />
         <Kpi
-          label="إجمالي عمليات الدخول"
+          label="مجموع مرّات الدخول"
           value={formatNumber(summary?.totalVisits || 0)}
-          hint={`${formatNumber(summary?.daysRecorded || 0)} يومًا مسجّلًا`}
+          hint={`${formatNumber(summary?.daysRecorded || 0)} يومًا في السجل`}
         />
         <Kpi
           label="الإشعارات"

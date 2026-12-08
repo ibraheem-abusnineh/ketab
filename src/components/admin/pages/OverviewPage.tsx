@@ -133,7 +133,7 @@ const OverviewPage: React.FC<OverviewPageProps> = ({
         <section className="hero-logins">
           <div className="hero-logins__top">
             <div>
-              <div className="hero-logins__label">إجمالي عمليات الدخول</div>
+              <div className="hero-logins__label">مجموع مرّات الدخول</div>
               <div className="hero-logins__number">{formatNumber(totalVisits)}</div>
               <div className="hero-logins__caption">
                 {startDay
@@ -207,9 +207,9 @@ const OverviewPage: React.FC<OverviewPageProps> = ({
           hint={schools[0] ? `الأكبر: ${schools[0].school}` : 'لا توجد بيانات مدرسية بعد'}
         />
         <Kpi
-          label="المستخدمون النشطون"
+          label="أشخاص دخلوا المنصة"
           value={formatNumber(users.length)}
-          hint={users[0] ? `أكثر مستخدم نشاطًا: ${users[0].name}` : 'لا يوجد نشاط للمستخدمين بعد'}
+          hint={users[0] ? `أكثر شخص دخولًا: ${users[0].name}` : 'لا يوجد نشاط للمستخدمين بعد'}
         />
         <Kpi
           label="متوسط الدخول اليومي"

@@ -160,7 +160,7 @@ function renderPrintDonut(rows: SchoolReport[]): string {
     <text x="80" y="77" text-anchor="middle" font-family="Amiri, serif" font-size="20" font-weight="700" fill="#2a1d20">${total.toLocaleString(
       'en-US'
     )}</text>
-    <text x="80" y="93" text-anchor="middle" font-family="Tahoma" font-size="9" fill="#7a6a6d">عمليات الدخول</text>
+    <text x="80" y="93" text-anchor="middle" font-family="Tahoma" font-size="9" fill="#7a6a6d">مرّات الدخول</text>
   </svg>`;
 }
 
@@ -202,8 +202,8 @@ function renderPrintLine(rows: DailyPoint[], logins: number[]): string {
     ${labels}
   </svg>
   <div class="legend-dots">
-    <span><i style="background:${MAROON}"></i>مستخدمون نشطون يوميًا</span>
-    <span><i style="background:#d9b800"></i>عمليات الدخول</span>
+    <span><i style="background:${MAROON}"></i>أشخاص دخلوا يوميًا</span>
+    <span><i style="background:#d9b800"></i>مرّات الدخول</span>
   </div>`;
 }
 
@@ -318,10 +318,10 @@ const DualLine: React.FC<{ a: number[]; b: number[]; labels: string[] }> = ({ a,
       </svg>
       <div className="dot">
         <span>
-          <i style={{ background: MAROON }} />عمليات الدخول
+          <i style={{ background: MAROON }} />مرّات الدخول
         </span>
         <span>
-          <i style={{ background: '#d9b800' }} />مستخدمون نشطون
+          <i style={{ background: '#d9b800' }} />أشخاص دخلوا
         </span>
       </div>
     </>
@@ -833,7 +833,7 @@ const ReportsPage: React.FC = () => {
   const exportMain = () =>
     csvFor(
       'تقرير-أصوات-ترى',
-      ['المدرسة', 'الحسابات', 'المستخدمون الفريدون', 'عمليات الدخول', 'الحالة'],
+      ['المدرسة', 'حسابات', 'عدد الأشخاص', 'مرّات الدخول', 'الحالة'],
       schoolRows.map((school) => [
         school.school,
         school.accounts,
@@ -965,11 +965,11 @@ const ReportsPage: React.FC = () => {
   </header>
 
   <h1>تقرير نشاط المنصّة</h1>
-  <p class="lede">ملخّص عمليات الدخول والمدارس والمستخدمين خلال الفترة المحددة.</p>
+  <p class="lede">ملخّص مرّات الدخول والمدارس والأشخاص خلال الفترة المحددة.</p>
 
   <section class="kpis">
     <div class="kpi"><div class="label">مجموع مرّات الدخول</div><div class="value">${n(totalLogins)}</div></div>
-    <div class="kpi"><div class="label">المدارس</div><div class="value">${n(schools.length)}</div></div>
+    <div class="kpi"><div class="label">مدارس سجّلت دخولًا</div><div class="value">${n(schools.length)}</div></div>
     <div class="kpi"><div class="label">أشخاص دخلوا</div><div class="value">${n(activeUsers)}</div></div>
     <div class="kpi"><div class="label">متوسط المرّات في اليوم</div><div class="value">${n(daily.length > 0 ? Math.round(totalLogins / daily.length) : 0)}</div></div>
   </section>
@@ -980,17 +980,17 @@ const ReportsPage: React.FC = () => {
       ${renderPrintLine(daily, loginSeries)}
     </section>
     <section class="section">
-      <h2>توزيع الدخول على المدارس</h2>
+      <h2>توزيع مرّات الدخول على المدارس</h2>
       ${renderPrintDonut(schools)}
       <ul class="legend">${legend}</ul>
     </section>
   </div>
 
   <section class="section">
-    <h2>عمليات الدخول حسب المدرسة</h2>
+    <h2>مرّات الدخول حسب المدرسة</h2>
     <table id="schools-table">
       <thead>
-        <tr><th>المدرسة</th><th>الحسابات</th><th>عمليات الدخول</th><th>الحصة</th><th>النسبة</th></tr>
+        <tr><th>المدرسة</th><th>حسابات</th><th>مرّات الدخول</th><th>حصة المدرسة</th><th>النسبة</th></tr>
       </thead>
       <tbody>${schoolTrs || '<tr><td colspan="5">لا توجد بيانات في هذه الفترة.</td></tr>'}</tbody>
     </table>
@@ -1000,7 +1000,7 @@ const ReportsPage: React.FC = () => {
     <h2>أكثر المستخدمين نشاطًا</h2>
     <table id="users-table">
       <thead>
-        <tr><th>الاسم</th><th>الرقم الوطني</th><th>المدرسة</th><th>النوع</th><th>عدد الدخولات</th><th>آخر دخول</th></tr>
+        <tr><th>الاسم</th><th>الرقم الوطني</th><th>المدرسة</th><th>النوع</th><th>مرّات الدخول</th><th>آخر دخول</th></tr>
       </thead>
       <tbody>${userRows || '<tr><td colspan="6">لا توجد بيانات في هذه الفترة.</td></tr>'}</tbody>
     </table>
@@ -1008,9 +1008,9 @@ const ReportsPage: React.FC = () => {
   </section>
 
   <section class="summary">
-    <div><div class="label">إجمالي المدارس</div><div class="value">${n(schools.length)}</div></div>
+    <div><div class="label">مدارس سجّلت دخولًا</div><div class="value">${n(schools.length)}</div></div>
     <div><div class="label">أشخاص دخلوا</div><div class="value">${n(activeUsers)}</div></div>
-    <div><div class="label">إجمالي عمليات الدخول</div><div class="value">${n(totalLogins)}</div></div>
+    <div><div class="label">مجموع مرّات الدخول</div><div class="value">${n(totalLogins)}</div></div>
   </section>
 
   <footer>
@@ -1709,7 +1709,7 @@ const ReportsPage: React.FC = () => {
           <DualLine a={loginSeries} b={activeSeries} labels={dayLabels} />
         </div>
         <div className="card">
-          <h3>عمليات الدخول الأخيرة</h3>
+          <h3>آخر عمليات الدخول</h3>
           <Table
             head={['المستخدم', 'المدرسة', 'وقت الدخول']}
             rows={[...events]
@@ -1785,9 +1785,9 @@ const ReportsPage: React.FC = () => {
         head={['التقرير', 'التصدير']}
         rows={[
           ['تقرير تنفيذي للإدارة العليا', <button key="1" type="button" className="btn" onClick={printReport}>PDF</button>],
-          ['الدخول والمستخدمون النشطون', <button key="2" type="button" className="btn" onClick={() => csvFor('الدخول', ['اليوم', 'عمليات الدخول', 'مستخدمون نشطون'], dayLabels.map((day, i) => [day, loginSeries[i], activeSeries[i]]))}>CSV</button>],
+          ['الدخول والأشخاص', <button key="2" type="button" className="btn" onClick={() => csvFor('الدخول', ['اليوم', 'مرّات الدخول', 'أشخاص دخلوا'], dayLabels.map((day, i) => [day, loginSeries[i], activeSeries[i]]))}>CSV</button>],
           ['المستخدمون حسب النوع', <button key="3" type="button" className="btn" onClick={() => csvFor('المستخدمون-حسب-النوع', ['النوع', 'العدد'], roleRows)}>CSV</button>],
-          ['المدارس وعدد الدخولات', <button key="4" type="button" className="btn" onClick={exportMain}>CSV</button>],
+          ['المدارس ومرّات الدخول', <button key="4" type="button" className="btn" onClick={exportMain}>CSV</button>],
           [
             'التقرير حسب المديريات',
             <button
@@ -1797,7 +1797,7 @@ const ReportsPage: React.FC = () => {
               onClick={() =>
                 csvFor(
                   'المديريات',
-                  ['المديرية', 'المدارس', 'الحسابات', 'المستخدمون النشطون', 'عمليات الدخول'],
+                  ['المديرية', 'المدارس', 'حسابات', 'أشخاص دخلوا', 'مرّات الدخول'],
                   directorateRows.map((row) => [
                     row.directorate,
                     row.schoolsCount,
@@ -1811,9 +1811,9 @@ const ReportsPage: React.FC = () => {
               CSV
             </button>,
           ],
-          ['المستخدمون النشطون', <button key="5" type="button" className="btn" onClick={() => csvFor(
+          ['الأشخاص الذين دخلوا', <button key="5" type="button" className="btn" onClick={() => csvFor(
               'المستخدمون-النشطون',
-              ['الاسم', 'الرقم الوطني', 'المدرسة', 'المديرية', 'الهاتف', 'عدد الدخولات', 'آخر دخول'],
+              ['الاسم', 'الرقم الوطني', 'المدرسة', 'المديرية', 'الهاتف', 'مرّات الدخول', 'آخر دخول'],
               users.map((user) => {
                 const record = directoryByNumber.get(user.nationalNumber);
                 return [

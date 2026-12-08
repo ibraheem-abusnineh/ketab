@@ -53,7 +53,7 @@ const LoginHistoryPage: React.FC = () => {
         getJson<UsersResponse>('/api/users'),
       ]);
       // Same learner filter, same aggregates as the reports and statistics
-      // pages, so «إجمالي عمليات الدخول» means one thing everywhere.
+      // pages, so «مجموع مرّات الدخول» means one thing everywhere.
       const directory = directoryData.users || [];
       const events = filterActivityEvents(visitRows.visits || [], directory);
       const roleByNumber = new Map<string, string>();
@@ -291,11 +291,11 @@ const LoginHistoryPage: React.FC = () => {
                             <div className="detail-grid__value">{formatDateTime(row.lastLogin)}</div>
                           </div>
                           <div>
-                            <div className="detail-grid__label">عدد الدخولات</div>
+                            <div className="detail-grid__label">مرّات الدخول</div>
                             <div className="detail-grid__value">{formatNumber(row.loginCount)}</div>
                           </div>
                           <div>
-                            <div className="detail-grid__label">الحصة من إجمالي الدخول</div>
+                            <div className="detail-grid__label">حصة من مجمل الدخول</div>
                             <div className="detail-grid__value">{share}%</div>
                           </div>
                           <div>
