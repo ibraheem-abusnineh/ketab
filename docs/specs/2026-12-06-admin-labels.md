@@ -1,0 +1,170 @@
+# Spec — Admin label clarity (video review, 6 Dec 2026)
+
+**Source:** `WhatsApp Video 2026-12-06 at 18.48.25.mp4` (39m 46s, screen recording of
+`visiblevoices.qra.jo/admin/dashboard` during a call).
+
+**Method:** every frame was sampled (1 frame / 5s), the browser's blue text-selection was
+detected pixel-wise, and each selection was cropped and read. A selection marks a label
+the reviewer was talking about. 327 distinct selections were found.
+
+**Status legend:** ✅ done in the working tree · 🟡 partially done · ⬜ not started ·
+❓ a question, not a change
+
+---
+
+## 1. The problem
+
+The admin showed **the same quantity under several different names**, and several labels
+that described a *type* where a *name* was needed.
+
+| Same thing | Names it appeared under |
+|---|---|
+| count of logins | إجمالي عمليات الدخول · عمليات الدخول · عدد الدخولات · دخولات المقررات · الزيارات |
+| distinct people with logins | المستخدمون النشطون · عدد المستخدمين للمنصة · مستخدمو الدليل · المتثقفون النشطون |
+| schools having accounts | إجمالي عدد المدارس المسجّلة · المدارس المسجّلة · مدارس مسجّلة في المديريات |
+| content item identity | `ب` · `G (EN)` · `/awareness/addiction.mp4` |
+
+Result: a reviewer cannot tell whether two numbers that *look* different are actually the
+same metric, and cannot tell which course a content row belongs to.
+
+---
+
+## 2. Naming rules adopted
+
+1. **One metric, one name.** A quantity has exactly one label across every screen.
+2. **Say what it counts.** `مرّات الدخول` (times people logged in) beats `عمليات الدخول`
+   (login *operations*) — the latter suggests a system action.
+3. **Never two labels that look alike.** `الأعداد` vs `الأرقام` was the worst case.
+4. **Type vs. name.** A *type* column gets a type; a *name* column gets a name.
+5. **Content is identified by course.** Arabic and English letters are different courses and
+   must never share one row.
+6. **Every hint explains where the number came from** (`31 يومًا في السجل`, not `31 يومًا مسجّلًا`).
+
+---
+
+## 3. Segments of the video
+
+| # | Time | Screen | Focus |
+|---|---|---|---|
+| A | 00:00 – 07:20 | الإحصاءات | page title, KPI row, period bar |
+| B | 07:30 – 11:30 | التقارير · نظرة عامة | daily chart, donut, bar chart, KPI row |
+| C | 11:40 – 14:40 | الإحصاءات | hourly chart, heatmap, donut legend |
+| D | 17:30 – 24:00 | التقارير · المدارس + المديريات | school KPIs, directorate KPIs, notes |
+| E | 27:30 – 28:40 | التقارير · المديريات | zero-activity directorates, the note |
+| F | 30:40 – 35:00 | التقارير · المحتوى والتقييمات | content KPIs, content table, per-user panel |
+| G | 34:30 – 35:30 | التقارير · المحتوى | table headers, sort control |
+| H | 36:40 – 39:10 | سجل الدخول | whole page |
+| I | 33:00 – 36:00 | المستخدمون / النسخ الاحتياطي | table columns, backup controls |
+
+---
+
+## 4. Tickets
+
+### A — الإحصاءات (Statistics)
+
+| ID | Ticket | Before → After | Status |
+|---|---|---|---|
+| T-01 | Drop the page title and its description | `الإحصاءات` + the two-sentence description → removed | ✅ |
+| T-02 | Total logins KPI | `إجمالي عمليات الدخول` → `مجموع مرّات الدخول` + hint `كل مرة دخل فيها أي مستخدم` | ✅ |
+| T-03 | Active users KPI | `المستخدمون النشطون` → `أشخاص دخلوا المنصة` | ✅ |
+| T-04 | Schools KPI | `المدارس في الفترة` → `مدارس سجّلت دخولًا` | ✅ |
+| T-05 | Daily average KPI | `متوسط الدخول اليومي` → `متوسط المرّات في اليوم` | ✅ |
+| T-06 | Platform users: chart → KPI | `عدد المستخدمين للمنصة` (a one-bar chart) → KPI `حسابات على المنصة` | ✅ |
+| T-07 | Period bar wording | `الفترة:` / `كل الفترات` / `اليوم` / `آخر 7 أيام` / `آخر 30 يومًا` / `فترة مخصصة` → needs a clearer set of names | ⬜ |
+| T-08 | Days-in-record hint | `31 يومًا مسجّلًا` → `31 يومًا في السجل` | 🟡 |
+| T-09 | Hourly chart title | `النشاط حسب الساعة` + subtitle `عدد عمليات الدخول في كل ساعة من ساعات اليوم (00–23)` → one clear title | 🟡 subtitle became the heading; the short title was dropped |
+| T-10 | Heatmap title | `أوقات الاستخدام (أيام × ساعات)` → `متى دخل الناس؟ (اليوم × الساعة)` | ✅ |
+| T-11 | Heatmap subtitle | `عدد عمليات الدخول في كل يوم وكل ساعة` → removed | ✅ |
+| T-12 | Donut legend figures | reviewer highlighted 22 / 16 / 14 / 12 / 36 — is the number a count or a percentage? | ❓ |
+
+### B — التقارير · نظرة عامة (Reports overview)
+
+| ID | Ticket | Before → After | Status |
+|---|---|---|---|
+| T-13 | Remove the daily chart plate | `الدخول اليومي` + `كل يوم في الفترة المحددة` → plate removed | ✅ |
+| T-14 | Donut title | `نسبة عمليات الدخول في الفترة` → `توزيع مرّات الدخول على المدارس` | ✅ |
+| T-15 | Donut subtitle | `حصة كل مدرسة من إجمالي عمليات الدخول` → removed | ✅ |
+| T-16 | School-bar subtitle | `دخول لكل مدرسة، مرتّبة من الأعلى` → removed | ✅ |
+| T-17 | KPI row | same five renames as T-02…T-05 | ✅ |
+| T-18 | Total kept moving while recording | 219 → 229 → 220 on the same screen — live traffic, but it reads as a bug | ❓ |
+| T-19 | Duplicate KPI | `عدد حسابات الدليل` repeated the user count → removed | ✅ |
+
+### D/E — التقارير · المدارس + المديريات (Schools + directorates)
+
+| ID | Ticket | Before → After | Status |
+|---|---|---|---|
+| T-20 | Schools KPI | `إجمالي عدد المدارس المسجّلة` → `مدارس مسجّلة` | ✅ |
+| T-21 | Schools KPI hint | `مدارس مسجّلة في المديريات` — redundant with the label | ⬜ |
+| T-22 | Directorates KPI hint | `من 12 مديرية` → make it say what the 12 are | ⬜ |
+| T-23 | School-bar title | `أعلى المدارس دخولًا` → `المدارس الأكثر دخولًا` | ✅ |
+| T-24 | Long school names in the chart | e.g. `الأمل الثانوية المختلطة للصم` overflows the axis | ⬜ |
+| T-25 | Requests KPI | `طلبات بانتظار الرد` → `طلبات تعديل بانتظار القرار` | ✅ |
+| T-26 | Updates KPI | `تحديثات الملف` → `تعديلات على الملفات` | ✅ |
+| T-27 | Zero-activity directorates | `الكورة`, `زياد`, `ماركا` shown at 0 — keep or hide? | ❓ |
+| T-28 | Directorates note | long circular paragraph → rewritten in plain Arabic | ✅ |
+| T-29 | Directorate table headers | `المستخدمون النشطون` / `عمليات الدخول` / `النسبة` → `أشخاص دخلوا` / `مرّات الدخول` / `حصة المديرية` | ✅ |
+| T-30 | School table headers | `الحسابات` / `المستخدمون الفريدون` / `عمليات الدخول` / `النسبة` → `حسابات` / `عدد الأشخاص` / `مرّات الدخول` / `حصة المدرسة` | ✅ |
+| T-31 | Data-quality labels | `مدرسة ناقصة` / `مديرية ناقصة` → `حساب بلا مدرسة` / `حساب بلا مديرية` | ✅ |
+
+### F — التقارير · المحتوى والتقييمات (Content tracking)
+
+| ID | Ticket | Before → After | Status |
+|---|---|---|---|
+| T-32 | Content type KPIs | `الحروف` / `الأعداد` / `التوعية` → four course KPIs `العربية` / `الإنجليزية` / `الأرقام` / `التوعية` | ✅ |
+| T-33 | Content table identity | `المحتوى` showed `ب`, `G (EN)`, `/awareness/addiction.mp4` → now the **course** (`العربية`, `الإنجليزية`, `الأرقام`, `التوعية`) | ✅ |
+| T-34 | Exercise name in Arabic | `النوع` showed `حرف` / `عدد` / `توعية` → now `حرف عربي «ب»`, `حرف إنجليزي «G»`, `رقم «7»`, `مقطع: الإدمان` | ✅ |
+| T-35 | Awareness clip titles | clip name resolved from the shared `AWARENESS_VIDEOS` list, not a file path | ✅ |
+| T-36 | Ratings KPI | `إجمالي التقييمات` → `مجموع النجوم`; `متوسط التقييم العام` → `متوسط تقييم المحتوى` | ✅ |
+| T-37 | Content table headers | `الزيارات` / `المستخدمون` → `مرّات الزيارة` / `عدد الأشخاص` | ✅ |
+| T-38 | Per-user panel | grouped by course, tabs `العربية`/`الإنجليزية`/`الأرقام`/`التوعية` | ✅ |
+| T-39 | Per-user panel note | rewritten | ✅ |
+| T-40 | Viewers button | showed `0 — عرض` when the only visitor was unidentified → counts the people in the breakdown | ✅ |
+| T-41 | Printable A4 report + CSV exports still use the old names (`عدد الدخولات`) — the screen says `مرّات الدخول`, the export says something else | ⬜ |
+
+### H — سجل الدخول (Login history) — the reviewer selected the whole page
+
+| ID | Ticket | Before → After | Status |
+|---|---|---|---|
+| T-42 | Description | `مَن سجّل الدخول، وكم مرة…` → `لكل شخص على المنصة: كم مرة دخل، ومتى كانت آخر مرة، ومن أي مدرسة.` | ✅ |
+| T-43 | KPI 1 | `أشخاص لديهم نشاط` → `أشخاص دخلوا المنصة` | ✅ |
+| T-44 | KPI 2 | `إجمالي عمليات الدخول` → `مجموع مرّات الدخول` | ✅ |
+| T-45 | KPI 3 | `المتوسط لكل شخص` → `متوسط الدخول للشخص` | ✅ |
+| T-46 | KPI 4 | `آخر نشاط` → `آخر دخول مسجّل` | ✅ |
+| T-47 | Search placeholder | add `أو المديرية` | ✅ |
+| T-48 | Table headers | `الشخص` → `المستخدم`; `عدد الدخولات` → `مرّات الدخول` | ✅ |
+| T-49 | Sort dropdown | `الفرز حسب عدد الدخولات` / `الفرز حسب آخر دخول` → follow the same names | 🟡 |
+| T-50 | Pagination | `99 أشخاص` → `99 شخصًا` | ✅ |
+
+### I — المستخدمون / النسخ الاحتياطي (Users + backup)
+
+| ID | Ticket | Status |
+|---|---|---|
+| T-51 | Users table in the reports · المستخدمون tab | `عدد الدخولات` → `مرّات الدخول` | ✅ |
+| T-52 | Backup page controls — reviewer selected several; intent unclear | ❓ |
+
+---
+
+## 5. Cross-cutting work (not in the video, found while implementing)
+
+| ID | Ticket | Status |
+|---|---|---|
+| T-53 | One definition of a login, a user and a school (`src/components/admin/accountRules.ts`) — the same quantity showed 7 different totals across screens | ✅ |
+| T-54 | `/api/stats/by-time` counted day-records instead of logins (144 vs 221 for the same period) | ✅ |
+| T-55 | `/api/stats/by-time` bucketed hours by the **server's** clock (UTC) not Asia/Amman — every login in the wrong hour | ✅ |
+| T-56 | Content drill-down did not reconcile: headline said 14 views, the breakdown listed 1 | ✅ |
+| T-57 | Guests were excluded from all figures — 149 of 222 logins were real visitors using name+phone | ✅ (now included) |
+| T-58 | Arabic labels rendered in IBM Plex Mono, which has no Arabic glyphs, so every weight was ignored | ✅ |
+| T-59 | Favicon/manifest still React's; `logo192/512` deleted but referenced | ✅ |
+| T-60 | `npm run test:server` always exited 1 (helper file run as a test suite) | ✅ |
+
+---
+
+## 6. Open questions to answer before the next round
+
+1. **T-12** — in the donut legend, is the figure a count of logins or a percentage of the total?
+2. **T-18** — the total changed three times during the recording. Confirm live traffic is expected and not a caching bug.
+3. **T-24** — should long school names be shortened in charts, or is the full official name required?
+4. **T-27** — keep zero-activity directorates visible (for follow-up) or hide them?
+5. **T-52** — what exactly should change on the backup page?
+6. **T-07** — what should the period chips be called? Suggested set:
+   `كل الوقت` · `اليوم` · `آخر أسبوع` · `آخر شهر` · `نطاق مخصص`
