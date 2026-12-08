@@ -119,7 +119,7 @@ same metric, and cannot tell which course a content row belongs to.
 | T-38 | Per-user panel | grouped by course, tabs `العربية`/`الإنجليزية`/`الأرقام`/`التوعية` | ✅ |
 | T-39 | Per-user panel note | rewritten | ✅ |
 | T-40 | Viewers button | showed `0 — عرض` when the only visitor was unidentified → counts the people in the breakdown | ✅ |
-| T-41 | Printable A4 report + CSV exports still use the old names (`عدد الدخولات`) — the screen says `مرّات الدخول`, the export says something else | ⬜ |
+| T-41 | Printable A4 report + CSV exports still use the old names (`عدد الدخولات`) — the screen says `مرّات الدخول`, the export says something else | ✅ |
 
 ### H — سجل الدخول (Login history) — the reviewer selected the whole page
 
@@ -156,6 +156,11 @@ same metric, and cannot tell which course a content row belongs to.
 | T-58 | Arabic labels rendered in IBM Plex Mono, which has no Arabic glyphs, so every weight was ignored | ✅ |
 | T-59 | Favicon/manifest still React's; `logo192/512` deleted but referenced | ✅ |
 | T-60 | `npm run test:server` always exited 1 (helper file run as a test suite) | ✅ |
+
+| T-61 | Backup-and-restore summary KPI | `إجمالي عمليات الدخول` → `مجموع مرّات الدخول` | ✅ |
+| T-62 | Login-history detail row | `عدد الدخولات` → `مرّات الدخول` | ✅ |
+| T-63 | Overview hero + KPI | `إجمالي عمليات الدخول` / `المستخدمون النشطون` → `مجموع مرّات الدخول` / `أشخاص دخلوا المنصة` | ✅ |
+| T-64 | In-app chart legends (print + screen) | `عمليات الدخول` / `مستخدمون نشطون` → `مرّات الدخول` / `أشخاص دخلوا` | ✅ |
 
 ---
 
