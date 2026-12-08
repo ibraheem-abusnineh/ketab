@@ -56,6 +56,14 @@ _Avoid_: syncFromS3 (the old function name; the new name is the contract, not th
 The read-side reductions over `loginHistory`: bySchool, byTime, userHistory, byUser. One module, one function per reduction. Both stats and reports import from it.
 _Avoid_: stats helper (the reductions are reused by reports, not just stats), calculator (the reductions are read-time, not compute)
 
+**ActivityRules**:
+The admin-side reductions over login events: `src/components/admin/accountRules.ts`. It decides who counts (administration accounts do not; guests do), how a day is bounded (Asia/Amman), how a school is named (spelling variants collapse; guests, who never named one, are bucketed as «زوار بلا مدرسة»), and how many logins a person made. Every admin figure derives from it, so a number shown twice is the same number.
+_Avoid_: account (CONTEXT.md reserves it for the registry, not the person), stats helper, login filter
+
+**ContentLabel**:
+How a tracked content item is named in the admin: its course (العربية / الإنجليزية / الأرقام / التوعية) and its exercise in Arabic (حرف عربي «ب», رقم «7», مقطع: الإدمان). `src/components/admin/contentLabels.ts`.
+_Avoid_: content id (the raw key, never shown to a reader), type (says nothing about which course)
+
 ## Authorization
 
 **Actor**:

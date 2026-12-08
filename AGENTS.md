@@ -20,12 +20,12 @@ React frontend (TypeScript) + Express backend (CommonJS). Frontend in `src/`, ba
 - CSS adjacent to component; linting via `react-scripts` ESLint; no Prettier
 
 ## Testing
-- React Testing Library + Jest via `npm test`; tests co-located as `*.test.tsx`
-- No backend test suite; validate API changes manually
+- React Testing Library + Jest via `npm test`; tests co-located as `*.test.tsx` (`*.test.ts` for non-JSX modules)
+- Backend suite: `npm run test:server` (Jest over `server/__tests__/`) — run it for any change under `server/`
 - Coverage is minimal; add tests for new flows
 
 ## Commits
-- Conventional prefixes: `fix:`, `feat:`
+- Conventional prefixes: `fix:`, `feat:`, `docs:`, `test:`, `refactor:`
 - PRs: describe user-visible change, note affected areas, include screenshots for UI
 
 ## Git Push Policy
@@ -48,3 +48,11 @@ GitHub Issues on github.com/ibraheem-abusnineh/ketab. See `docs/agents/issue-tra
 ### Domain docs
 
 Single-context: one `CONTEXT.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+### Metric names
+
+One quantity has one name across every admin screen, the printable report and
+the CSV exports. The names live in `src/components/admin/accountRules.ts` and
+`src/components/admin/contentLabels.ts`; when a figure needs a new label, add it
+there rather than inline, so the same number cannot be called two things.
+`CONTEXT.md` records the vocabulary; the spec in `docs/specs/` records why.

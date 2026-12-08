@@ -144,6 +144,15 @@ same metric, and cannot tell which course a content row belongs to.
 
 ---
 
+## 4b. Work requested directly (not in the video)
+
+These came from written feedback in the chat, not from the recording, so they
+have no ticket number above:
+
+- the admin font floor raised to 12px, and Arabic moved off IBM Plex Mono
+- the daily chart's hover tooltip and the day+month axis labels
+- the heatmap's low end made visible (0.04 → 0.35)
+
 ## 5. Cross-cutting work (not in the video, found while implementing)
 
 | ID | Ticket | Status |
@@ -161,6 +170,21 @@ same metric, and cannot tell which course a content row belongs to.
 | T-62 | Login-history detail row | `عدد الدخولات` → `مرّات الدخول` | ✅ |
 | T-63 | Overview hero + KPI | `إجمالي عمليات الدخول` / `المستخدمون النشطون` → `مجموع مرّات الدخول` / `أشخاص دخلوا المنصة` | ✅ |
 | T-64 | In-app chart legends (print + screen) | `عمليات الدخول` / `مستخدمون نشطون` → `مرّات الدخول` / `أشخاص دخلوا` | ✅ |
+
+| T-65 | Review blocker: `aggregateDaily` bucketed by the UTC date while the server filters on the Asia/Amman day — a 00:00–03:00 Amman login counted in the KPI but not the chart | ✅ |
+| T-66 | Review blocker: the reports page mixed an unfiltered server aggregate with a filtered client one, so two figures counted different people | ✅ |
+| T-67 | Guests were filed under a school called «زيارة عامة», so they topped the "most active schools" chart and inflated the school counts | ✅ |
+| T-68 | Two school KPIs counted the same thing differently — one normalised spelling variants, one did not | ✅ |
+| T-69 | Dead code: `isInternalUser`, `countLogins`, three unexported helpers, a default export and an unused CSS variable | ✅ |
+| T-70 | `ContentCourse` duplicated the domain type `CourseType` | ✅ |
+| T-71 | `axisDay` kept a parameter it no longer read | ✅ |
+| T-72 | The content "عدد الأشخاص" count included unidentified visitors while the note said otherwise | ✅ |
+| T-73 | «أيام فيها دخول» now meant the length of the period, not the days that had logins | ✅ |
+| T-74 | The overview's `totalVisits` held a login count | ✅ |
+| T-75 | `AGENTS.md` claimed there was no backend test suite and documented only two commit prefixes | ✅ |
+| T-76 | `CONTEXT.md` did not know about the new reduction module or its vocabulary | ✅ |
+| T-77 | `src/index.css` was rewritten CRLF→LF, hiding a 2-line change | ✅ |
+| T-78 | The chart's pointer→index mapping assumed the SVG kept its aspect ratio | ✅ |
 
 ---
 

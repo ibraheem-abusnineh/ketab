@@ -82,11 +82,16 @@ const LineChart: React.FC<LineChartProps> = ({
   const handleMove = (event: React.MouseEvent<SVGRectElement>) => {
     const svg = event.currentTarget.ownerSVGElement;
     if (!svg) return;
-    const rect = svg.getBoundingClientRect();
-    // Map client coords into the viewBox, then onto the nearest index.
-    const scale = rect.width / WIDTH;
-    const viewX = (event.clientX - rect.left) / (scale || 1);
-    const ratio = (viewX - PAD.left) / (plotWidth || 1);
+    // Map the pointer through the SVG's own coordinate matrix rather than
+    // assuming the rendered box keeps the viewBox aspect ratio — a caller
+    // that pins a height would otherwise snap the crosshair to the wrong point.
+    const matrix = svg.getScreenCTM();
+    if (!matrix) return;
+    const point = svg.createSVGPoint();
+    point.x = event.clientX;
+    point.y = event.clientY;
+    const local = point.matrixTransform(matrix.inverse());
+    const ratio = (local.x - PAD.left) / (plotWidth || 1);
     const index = Math.round(ratio * (data.length - 1));
     setActive(Math.min(data.length - 1, Math.max(0, index)));
   };
@@ -170,9 +175,8 @@ const LineChart: React.FC<LineChartProps> = ({
           style={{ cursor: 'pointer' }}
           onMouseEnter={() => setActive(index)}
           onMouseMove={handleMove}
-        >
-          <title>{`${pointLabel(index)}: ${formatNumber(point.value)} ${valueLabel}`}</title>
-        </rect>
+          aria-label={`${pointLabel(index)}: ${formatNumber(point.value)} ${valueLabel}`}
+        />
       ))}
 
       {activePoint && (

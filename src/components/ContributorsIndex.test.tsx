@@ -59,12 +59,12 @@ describe('ContributorsIndex', () => {
     renderPage();
 
     expect(screen.getByText('تمارا القضاة')).toBeInTheDocument();
-    expect(screen.getAllByText('المعلمة').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('المعلمة')).toHaveLength(2);
     expect(screen.getByText('سُمية جُعباص')).toBeInTheDocument();
     expect(screen.getByText('الدكتورة هدى سعيفان')).toBeInTheDocument();
     expect(screen.getByText('ابراهيم ابو سنينة')).toBeInTheDocument();
     expect(screen.getByText('محمد العبرة')).toBeInTheDocument();
-    expect(screen.getAllByText('فريق العمل').length).toBeGreaterThanOrEqual(3);
+    expect(screen.getAllByText('فريق العمل')).toHaveLength(3);
   });
 
   it('loads the downloaded logos', () => {
