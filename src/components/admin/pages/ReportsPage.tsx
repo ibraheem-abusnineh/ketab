@@ -222,11 +222,10 @@ const Badge: React.FC<{ tone: 'ok' | 'wn' | 'er' | 'gr'; children: React.ReactNo
   <span className={`bd ${tone}`}>{children}</span>
 );
 
-const Kpi: React.FC<{ label: string; value: string; hint?: string }> = ({ label, value, hint }) => (
+const Kpi: React.FC<{ label: string; value: string }> = ({ label, value }) => (
   <div className="card k">
     <span>{label}</span>
     <b>{value}</b>
-    {hint ? <i>{hint}</i> : null}
   </div>
 );
 
@@ -1097,24 +1096,20 @@ const ReportsPage: React.FC = () => {
         <Kpi
           label="مجموع مرّات الدخول"
           value={n(totalLogins)}
-          hint="كل مرة دخل فيها أي مستخدم"
         />
         <Kpi
           label="أشخاص دخلوا"
           value={n(activeUsers)}
-          hint="لديهم دخول واحد على الأقل"
         />
-        <Kpi label="حسابات على المنصة" value={n(directory.length)} hint="أهل أم زائر" />
+        <Kpi label="حسابات على المنصة" value={n(directory.length)} />
         <Kpi
           label="مدارس مسجّلة"
           value={n(registeredSchools)}
-          hint="لديها حسابات على المنصة"
         />
-        <Kpi label="مدارس سجّلت دخولًا" value={n(countActiveSchools(schools))} hint="خلال الفترة المحددة" />
+        <Kpi label="مدارس سجّلت دخولًا" value={n(countActiveSchools(schools))} />
         <Kpi
           label="متوسط المرّات في اليوم"
           value={n(daily.length > 0 ? Math.round(totalLogins / daily.length) : 0)}
-          hint="مقسومة على أيام السجل"
         />
         <Kpi label="طلبات تعديل بانتظار القرار" value={n(pendingRequests.length)} />
         <Kpi label="تعديلات على الملفات" value={n(updates.length)} />
@@ -1135,15 +1130,13 @@ const ReportsPage: React.FC = () => {
         <Kpi
           label="المديريات"
           value={n(directorateRows.filter((row) => row.accounts > 0).length)}
-          hint={`من ${n(dirOptions.length)} مديرية في القائمة الرسمية`}
         />
         <Kpi
           label="مدارس مسجّلة"
           value={n(directorateRows.reduce((sum, row) => sum + row.schoolsCount, 0))}
-          hint="لها حسابات في هذه المديريات"
         />
-        <Kpi label="حسابات مفلترة" value={n(directory.length)} hint="حسب الفلاتر الحالية" />
-        <Kpi label="مرّات الدخول" value={n(totalLogins)} hint="حسب الفلاتر الحالية" />
+        <Kpi label="حسابات مفلترة" value={n(directory.length)} />
+        <Kpi label="مرّات الدخول" value={n(totalLogins)} />
       </div>
       <div className="card" style={{ marginTop: 12 }}>
         <h3>المديرية — الحسابات والدخول</h3>
@@ -1230,13 +1223,12 @@ const ReportsPage: React.FC = () => {
   const viewCourses = (
     <>
       <div className="grid">
-        <Kpi label="مجموع وقت التصفح" value={formatDuration(totalCourseSeconds)} hint="حسب الفلاتر الحالية" />
-        <Kpi label="مرّات فتح المقررات" value={n(totalCourseLogins)} hint="كل مرة فُتح مقرر" />
-        <Kpi label="أشخاص استخدموا المقررات" value={n(courseUsers)} hint="أشخاص مختلفون" />
+        <Kpi label="مجموع وقت التصفح" value={formatDuration(totalCourseSeconds)} />
+        <Kpi label="مرّات فتح المقررات" value={n(totalCourseLogins)} />
+        <Kpi label="أشخاص استخدموا المقررات" value={n(courseUsers)} />
         <Kpi
           label="متوسط الوقت لكل شخص"
           value={formatDuration(courseUsers > 0 ? totalCourseSeconds / courseUsers : 0)}
-          hint="لكل مستخدم"
         />
       </div>
 
@@ -1398,7 +1390,7 @@ const ReportsPage: React.FC = () => {
           label="مجموع وقت التصفح"
           value={formatDuration(contentViews.items.reduce((sum, row) => sum + row.seconds, 0))}
         />
-        <Kpi label="محتوى زاروه المستخدمون" value={n(contentViews.items.length)} hint="حرف أو رقم أو توعية" />
+        <Kpi label="محتوى زاروه المستخدمون" value={n(contentViews.items.length)} />
         <Kpi
           label="محتوى قيّموه المستخدمون"
           value={n(contentViews.items.filter((row) => row.ratingsCount > 0).length)}
@@ -1417,14 +1409,12 @@ const ReportsPage: React.FC = () => {
                 ).toFixed(1)
               : '—'
           }
-          hint="من 5"
         />
         {(['arabic', 'english', 'math', 'awareness'] as ContentCourse[]).map((course) => (
           <Kpi
             key={course}
             label={CONTENT_COURSE_LABELS[course]}
             value={n(contentCourseStats.get(course)?.views || 0)}
-            hint={formatDuration(contentCourseStats.get(course)?.seconds || 0)}
           />
         ))}
       </div>
@@ -1677,8 +1667,8 @@ const ReportsPage: React.FC = () => {
     <>
       <div className="grid">
         <Kpi label="حسابات على المنصة" value={n(directory.length)} />
-        <Kpi label="أشخاص دخلوا" value={n(activeUsers)} hint={`${directory.length > 0 ? Math.round((activeUsers / directory.length) * 100) : 0}% من الدليل`} />
-        <Kpi label="لم يدخلوا" value={n(inactiveUsers)} hint="بلا دخول في الفترة" />
+        <Kpi label="أشخاص دخلوا" value={n(activeUsers)} />
+        <Kpi label="لم يدخلوا" value={n(inactiveUsers)} />
         <Kpi
           label="متوسط المرّات لكل شخص"
           value={n(activeUsers > 0 ? Math.round(totalLogins / activeUsers) : 0)}
@@ -1729,7 +1719,7 @@ const ReportsPage: React.FC = () => {
       <div className="grid">
         <Kpi label="مجموع مرّات الدخول" value={n(totalLogins)} />
         <Kpi label="أيام فيها دخول" value={n(daily.filter((point) => point.count > 0).length)} />
-        <Kpi label="أعلى يوم" value={n(busiest ? busiest.count : 0)} hint={busiest ? formatArabicDate(busiest.day) : ''} />
+        <Kpi label="أعلى يوم" value={n(busiest ? busiest.count : 0)} />
         <Kpi
           label="متوسط المرّات في اليوم"
           value={n(daily.length > 0 ? Math.round(totalLogins / daily.length) : 0)}

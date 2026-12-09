@@ -192,6 +192,7 @@ have no ticket number above:
 | T-84 | The statistics row left a dead grid column (4 + 7 of 12) and the donut sat small in a corner of its card | ✅ |
 | T-85 | The hourly chart sat small in the middle of a full-width plate — a donut-only `max-width` had leaked onto every chart, and the chart was too short | ✅ |
 | T-86 | «مدارس مسجّلة» said 11, but the platform has 13 schools: two names repeat across directorates («الأمل للصم» in مادبا and ذيبان, «الأمل الثانوية المختلطة للصم» in السلط and الكورة) and grouping by name merged each pair | ✅ |
+| T-87 | The small hint lines under the report KPI cards («من 5», «خلال الفترة المحددة», «حسب الفلاتر الحالية» …) were clutter; the label and the number say enough | ✅ |
 | T-80 | The account count had two names — the platform total and the filtered subset now read `حسابات على المنصة` and `حسابات مفلترة` | ✅ |
 
 ### The counter could go down
