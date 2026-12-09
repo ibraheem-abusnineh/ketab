@@ -189,6 +189,7 @@ have no ticket number above:
 | T-81 | Concurrent logins overwrote each other — every mutation is a read-modify-write with no lock, so two logins in the same moment lost one increment | ✅ |
 | T-82 | The boot sync pulled the remote copy over the local one, so a stale remote snapshot could lower the counter | ✅ |
 | T-83 | A write could erase a collection the caller never mentioned | ✅ |
+| T-84 | The statistics row left a dead grid column (4 + 7 of 12) and the donut sat small in a corner of its card | ✅ |
 | T-80 | The account count had two names — the platform total and the filtered subset now read `حسابات على المنصة` and `حسابات مفلترة` | ✅ |
 
 ### The counter could go down

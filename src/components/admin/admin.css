@@ -803,11 +803,18 @@
   height: auto;
   overflow: visible;
   direction: ltr;
+  /* The card is as tall as the chart beside it; let the circle fill the
+     space it has rather than sit small in the corner. */
+  max-width: 260px;
+  margin: 0 auto;
 }
 
 .donut-layout {
   display: grid;
-  grid-template-columns: minmax(130px, 0.9fr) minmax(120px, 1.1fr);
+  /* The circle gets a definite column so it can actually grow; the legend
+     takes what is left and is allowed to shrink (long school names were
+     squeezing the circle down to a corner). */
+  grid-template-columns: minmax(0, 1fr) clamp(190px, 46%, 280px);
   align-items: center;
   gap: 14px;
 }
@@ -832,6 +839,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
+  min-width: 0;
 }
 
 .donut-legend__row {

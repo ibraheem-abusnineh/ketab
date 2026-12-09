@@ -382,7 +382,7 @@ const StatisticsPage: React.FC = () => {
             intra-day distribution, so the plate was either empty or redundant. */}
 
         <ChartFrame
-          className="a-col-4"
+          className="a-col-5"
           title="توزيع مرّات الدخول على المدارس"
         >
           <DonutChart
