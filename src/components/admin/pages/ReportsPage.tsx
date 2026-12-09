@@ -467,6 +467,9 @@ const ReportsPage: React.FC = () => {
         endDate: toDayString(new Date(now.getFullYear(), now.getMonth() + 1, 0)),
       };
     }
+    if (period === 'day') {
+      return { startDate: toDayString(now), endDate: toDayString(now) };
+    }
     const days = period === '30' ? 30 : period === 'q' ? 90 : 7;
     const start = new Date(now);
     start.setDate(now.getDate() - days);
@@ -1068,7 +1071,7 @@ const ReportsPage: React.FC = () => {
           hint="كل مرة دخل فيها أي مستخدم"
         />
         <Kpi
-          label="أشخاص دخلوا المنصة"
+          label="أشخاص دخلوا"
           value={n(activeUsers)}
           hint="لديهم دخول واحد على الأقل"
         />
@@ -1105,14 +1108,14 @@ const ReportsPage: React.FC = () => {
         <Kpi
           label="المديريات"
           value={n(directorateRows.filter((row) => row.accounts > 0).length)}
-          hint={`من ${n(dirOptions.length)} مديرية`}
+          hint={`من ${n(dirOptions.length)} مديرية في القائمة الرسمية`}
         />
         <Kpi
-          label="المدارس"
+          label="مدارس مسجّلة"
           value={n(directorateRows.reduce((sum, row) => sum + row.schoolsCount, 0))}
           hint="لها حسابات في هذه المديريات"
         />
-        <Kpi label="حسابات" value={n(directory.length)} hint="حسب الفلاتر الحالية" />
+        <Kpi label="حسابات مفلترة" value={n(directory.length)} hint="حسب الفلاتر الحالية" />
         <Kpi label="مرّات الدخول" value={n(totalLogins)} hint="حسب الفلاتر الحالية" />
       </div>
       <div className="card" style={{ marginTop: 12 }}>
@@ -1204,7 +1207,7 @@ const ReportsPage: React.FC = () => {
         <Kpi label="مرّات فتح المقررات" value={n(totalCourseLogins)} hint="كل مرة فُتح مقرر" />
         <Kpi label="أشخاص استخدموا المقررات" value={n(courseUsers)} hint="أشخاص مختلفون" />
         <Kpi
-          label="متوسط الوقت للمستخدم"
+          label="متوسط الوقت لكل شخص"
           value={formatDuration(courseUsers > 0 ? totalCourseSeconds / courseUsers : 0)}
           hint="لكل مستخدم"
         />
@@ -1213,7 +1216,7 @@ const ReportsPage: React.FC = () => {
       <div className="card" style={{ marginTop: 12 }}>
         <h3>كم مرة فُتح كل مقرر؟</h3>
         <Table
-          head={['المقرر', 'مرّات الدخول', 'عدد الأشخاص', 'مجموع الوقت', 'متوسط الوقت / شخص']}
+          head={['المقرر', 'مرّات الدخول', 'عدد الأشخاص', 'مجموع الوقت', 'متوسط الوقت لكل شخص']}
           rows={[...courseCourseRows]
             .sort((a, b) => b.seconds - a.seconds)
             .map((row) => [
@@ -1499,7 +1502,7 @@ const ReportsPage: React.FC = () => {
           />
           <p className="note">
             الوقت يُجمَع من نبضة كل 30 ثانية أثناء بقاء الصفحة مفتوحة، ويُحتسب لكل مستخدم على حدة.
-            الزيارات بلا هوية تظهر كسطر «زائر غير مسجّل»، وعدد «المستخدمون» في الجدول يعدّ
+            المرّات بلا هوية تظهر كسطر «زائر غير مسجّل»، وعدد «الأشخاص» في الجدول يعدّ
             الأشخاص المعروفين فقط.
           </p>
         </div>
@@ -1531,7 +1534,7 @@ const ReportsPage: React.FC = () => {
             'الهاتف',
             'المدرسة',
             'المديرية',
-            'الزيارات',
+            'مرّات الزيارة',
             'الوقت',
             'متوسط الوقت للزيارة',
           ]}
@@ -1711,7 +1714,7 @@ const ReportsPage: React.FC = () => {
           <DualLine a={loginSeries} b={activeSeries} labels={dayLabels} />
         </div>
         <div className="card">
-          <h3>آخر عمليات الدخول</h3>
+          <h3>آخر مرّات الدخول</h3>
           <Table
             head={['المستخدم', 'المدرسة', 'وقت الدخول']}
             rows={[...events]
@@ -1814,7 +1817,7 @@ const ReportsPage: React.FC = () => {
             </button>,
           ],
           ['الأشخاص الذين دخلوا', <button key="5" type="button" className="btn" onClick={() => csvFor(
-              'المستخدمون-النشطون',
+              'الأشخاص-الذين-دخلوا',
               ['الاسم', 'الرقم الوطني', 'المدرسة', 'المديرية', 'الهاتف', 'مرّات الدخول', 'آخر دخول'],
               users.map((user) => {
                 const record = directoryByNumber.get(user.nationalNumber);
@@ -1889,9 +1892,10 @@ const ReportsPage: React.FC = () => {
           <label>الفترة:</label>
           <select value={period} onChange={(event) => setPeriod(event.target.value)}>
             <option value="1">كل الفترات</option>
-            <option value="month">هذا الشهر</option>
-            <option value="30">آخر 30 يومًا</option>
+            <option value="day">اليوم</option>
             <option value="7">آخر 7 أيام</option>
+            <option value="30">آخر 30 يومًا</option>
+            <option value="month">هذا الشهر</option>
           </select>
           <label>نوع المستخدم:</label>
           <select value={roleFilter} onChange={(event) => setRoleFilter(event.target.value)}>

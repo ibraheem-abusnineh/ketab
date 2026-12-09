@@ -70,9 +70,9 @@ same metric, and cannot tell which course a content row belongs to.
 | T-04 | Schools KPI | `المدارس في الفترة` → `مدارس سجّلت دخولًا` | ✅ |
 | T-05 | Daily average KPI | `متوسط الدخول اليومي` → `متوسط المرّات في اليوم` | ✅ |
 | T-06 | Platform users: chart → KPI | `عدد المستخدمين للمنصة` (a one-bar chart) → KPI `حسابات على المنصة` | ✅ |
-| T-07 | Period bar wording | `الفترة:` / `كل الفترات` / `اليوم` / `آخر 7 أيام` / `آخر 30 يومًا` / `فترة مخصصة` → needs a clearer set of names | ⬜ |
-| T-08 | Days-in-record hint | `31 يومًا مسجّلًا` → `31 يومًا في السجل` | 🟡 |
-| T-09 | Hourly chart title | `النشاط حسب الساعة` + subtitle `عدد عمليات الدخول في كل ساعة من ساعات اليوم (00–23)` → one clear title | 🟡 subtitle became the heading; the short title was dropped |
+| T-07 | Period bar wording | the statistics page and the reports print toolbar offered **different** sets — one had «اليوم», the other «هذا الشهر». Both now offer: `كل الفترات` · `اليوم` · `آخر 7 أيام` · `آخر 30 يومًا` · `هذا الشهر` (+ `فترة مخصصة` on statistics) | ✅ |
+| T-08 | Days-in-record hint | `31 يومًا مسجّلًا` → `31 يومًا في السجل` | ✅ |
+| T-09 | Hourly chart title | `النشاط حسب الساعة` + subtitle `عدد عمليات الدخول في كل ساعة من ساعات اليوم (00–23)` → one clear title | ✅ now reads `عدد مرّات الدخول في كل ساعة من ساعات اليوم (00–23)` |
 | T-10 | Heatmap title | `أوقات الاستخدام (أيام × ساعات)` → `متى دخل الناس؟ (اليوم × الساعة)` | ✅ |
 | T-11 | Heatmap subtitle | `عدد عمليات الدخول في كل يوم وكل ساعة` → removed | ✅ |
 | T-12 | Donut legend figures | reviewer highlighted 22 / 16 / 14 / 12 / 36 — is the number a count or a percentage? | ❓ |
@@ -94,10 +94,10 @@ same metric, and cannot tell which course a content row belongs to.
 | ID | Ticket | Before → After | Status |
 |---|---|---|---|
 | T-20 | Schools KPI | `إجمالي عدد المدارس المسجّلة` → `مدارس مسجّلة` | ✅ |
-| T-21 | Schools KPI hint | `مدارس مسجّلة في المديريات` — redundant with the label | ⬜ |
-| T-22 | Directorates KPI hint | `من 12 مديرية` → make it say what the 12 are | ⬜ |
+| T-21 | Schools KPI hint | `مدارس مسجّلة في المديريات` → `لها حسابات في هذه المديريات` | ✅ |
+| T-22 | Directorates KPI hint | `من 12 مديرية` → `من 12 مديرية في القائمة الرسمية` | ✅ |
 | T-23 | School-bar title | `أعلى المدارس دخولًا` → `المدارس الأكثر دخولًا` | ✅ |
-| T-24 | Long school names in the chart | e.g. `الأمل الثانوية المختلطة للصم` overflows the axis | ⬜ |
+| T-24 | Long school names in the chart | `الأمل الثانوية المختلطة للصم` was clipped to a ten-character stub. Labels now wrap to two lines (the full name is still on hover) | ✅ |
 | T-25 | Requests KPI | `طلبات بانتظار الرد` → `طلبات تعديل بانتظار القرار` | ✅ |
 | T-26 | Updates KPI | `تحديثات الملف` → `تعديلات على الملفات` | ✅ |
 | T-27 | Zero-activity directorates | `الكورة`, `زياد`, `ماركا` shown at 0 — keep or hide? | ❓ |
@@ -132,7 +132,7 @@ same metric, and cannot tell which course a content row belongs to.
 | T-46 | KPI 4 | `آخر نشاط` → `آخر دخول مسجّل` | ✅ |
 | T-47 | Search placeholder | add `أو المديرية` | ✅ |
 | T-48 | Table headers | `الشخص` → `المستخدم`; `عدد الدخولات` → `مرّات الدخول` | ✅ |
-| T-49 | Sort dropdown | `الفرز حسب عدد الدخولات` / `الفرز حسب آخر دخول` → follow the same names | 🟡 |
+| T-49 | Sort dropdown | `الفرز حسب عدد الدخولات` → `الفرز حسب مرّات الدخول` | ✅ |
 | T-50 | Pagination | `99 أشخاص` → `99 شخصًا` | ✅ |
 
 ### I — المستخدمون / النسخ الاحتياطي (Users + backup)
@@ -185,6 +185,22 @@ have no ticket number above:
 | T-76 | `CONTEXT.md` did not know about the new reduction module or its vocabulary | ✅ |
 | T-77 | `src/index.css` was rewritten CRLF→LF, hiding a 2-line change | ✅ |
 | T-78 | The chart's pointer→index mapping assumed the SVG kept its aspect ratio | ✅ |
+| T-79 | Final metric-name sweep: `عمليات الدخول`, `مرّات دخول`, `الزيارات`, `المدارس`, `المستخدمون`, `متوسط الوقت / شخص` still named the same metric differently | ✅ |
+| T-80 | The account count had two names — the platform total and the filtered subset now read `حسابات على المنصة` and `حسابات مفلترة` | ✅ |
+
+### How the checklist was verified
+
+Not by reading the ✅ marks — the first review found three of them were wrong.
+Instead a script extracts every Arabic label out of `src/components/admin/`, groups
+them by the metric they denote, and fails when one metric has more than one name.
+The remaining differences are deliberate and stated here:
+
+| Metric | Names | Why two |
+|---|---|---|
+| logins | `مجموع مرّات الدخول` / `مرّات الدخول` | a total, vs. a per-row count |
+| accounts | `حسابات على المنصة` / `حسابات مفلترة` | the whole platform, vs. the current filters |
+| schools | `مدارس مسجّلة` / `مدارس سجّلت دخولًا` | with accounts, vs. with logins |
+| content | `مجموع زيارات المحتوى` / `مجموع وقت التصفح` | visits, vs. minutes |
 
 ---
 

@@ -27,7 +27,7 @@ const Heatmap: React.FC<HeatmapProps> = ({ data, emptyLabel = 'لا توجد ب�
           className="heatmap__grid"
           style={{ gridTemplateColumns: `repeat(${weeks.length}, 16px)` }}
           role="img"
-          aria-label="خريطة حرارية تقويمية لعمليات الدخول اليومية"
+          aria-label="خريطة حرارية تقويمية لمرّات الدخول اليومية"
         >
           {weeks.map((week, weekIndex) =>
             week.cells.map((cell, dayIndex) => {

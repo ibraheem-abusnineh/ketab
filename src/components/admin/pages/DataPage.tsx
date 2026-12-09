@@ -40,7 +40,7 @@ interface ImportResult {
 }
 
 const ENTITY_LABELS: Record<string, string> = {
-  users: 'المستخدمون',
+  users: 'حسابات',
   visits: 'مرّات الدخول',
   notifications: 'الإشعارات',
   courses: 'المقررات',
@@ -198,7 +198,7 @@ const DataPage: React.FC = () => {
         <ul className="data-help__list">
           <li>
             <strong>النسخة الاحتياطية تخصّ المنصّة نفسها</strong>، وليست ملفات خارجية مثل مستندات
-            المعلمين: تشمل الدليل (المستخدمون)، عمليات الدخول، الإشعارات، وحالة المقررات
+            المعلمين: تشمل الدليل (الحسابات)، مرّات الدخول، الإشعارات، وحالة المقررات
             (فتح/إغلاق). وبيانات مدير النظام تُضمَّن فقط إذا فعّلت الخيار.
           </li>
           <li>
@@ -442,7 +442,7 @@ const DataPage: React.FC = () => {
                           : row.entity === 'notifications' && row.added !== undefined
                           ? `أُضيف: ${formatNumber(row.added)} · حُدّث: ${formatNumber(row.updated || 0)} · الإجمالي: ${formatNumber(row.total || 0)}`
                           : row.entity === 'visits'
-                          ? `عمليات الدخول: ${formatNumber(row.total || 0)} · سجلات يومية: ${formatNumber(row.records || 0)}`
+                          ? `مرّات الدخول: ${formatNumber(row.total || 0)} · سجلات يومية: ${formatNumber(row.records || 0)}`
                           : `${formatNumber(row.total || 0)} سجلات`}
                       </td>
                     </tr>

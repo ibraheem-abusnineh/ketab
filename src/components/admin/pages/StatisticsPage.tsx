@@ -27,13 +27,14 @@ import BarChart from '../charts/BarChart';
 import DonutChart from '../charts/DonutChart';
 import Icon from '../Icons';
 
-type PeriodType = 'all' | 'day' | 'week' | 'month' | 'custom';
+type PeriodType = 'all' | 'day' | 'week' | 'month' | 'calendar' | 'custom';
 
 const PERIODS: Array<{ id: PeriodType; label: string }> = [
   { id: 'all', label: 'كل الفترات' },
   { id: 'day', label: 'اليوم' },
   { id: 'week', label: 'آخر 7 أيام' },
   { id: 'month', label: 'آخر 30 يومًا' },
+  { id: 'calendar', label: 'هذا الشهر' },
   { id: 'custom', label: 'فترة مخصصة' },
 ];
 
@@ -53,6 +54,10 @@ function rangeFor(period: PeriodType, customStart: string, customEnd: string) {
   }
   if (period === 'day') {
     return { startDate: toDayString(now), endDate: toDayString(now) };
+  }
+  if (period === 'calendar') {
+    const first = new Date(now.getFullYear(), now.getMonth(), 1);
+    return { startDate: toDayString(first), endDate: toDayString(now) };
   }
   const start = new Date(now);
   start.setDate(now.getDate() - (period === 'week' ? 7 : 30));
@@ -257,7 +262,7 @@ const StatisticsPage: React.FC = () => {
         body: JSON.stringify({ confirmed: true }),
       });
       const data = await response.json();
-      setResetMessage({ tone: 'success', text: data.message || 'تمت إعادة تعيين بيانات الزيارات.' });
+      setResetMessage({ tone: 'success', text: data.message || 'تمت إعادة تعيين بيانات الدخول.' });
       setResetOpen(false);
       await fetchStatistics();
       setTimeout(() => setResetMessage(null), 5000);
@@ -269,7 +274,7 @@ const StatisticsPage: React.FC = () => {
   };
 
   if (loading && filteredCount === 0 && daily.length === 0) {
-    return <Loading label="جارٍ عدّ عمليات الدخول" />;
+    return <Loading label="جارٍ عدّ مرّات الدخول" />;
   }
 
   return (
@@ -350,7 +355,7 @@ const StatisticsPage: React.FC = () => {
           hint="خلال الفترة المحددة"
         />
         <Kpi
-          label="أشخاص دخلوا المنصة"
+          label="أشخاص دخلوا"
           value={formatNumber(userHistory.length)}
           hint="لديهم دخول واحد على الأقل"
         />
@@ -386,8 +391,8 @@ const StatisticsPage: React.FC = () => {
               value: school.loginCount,
             }))}
             centerValue={filteredCount}
-            centerLabel="مرّات دخول"
-            valueLabel="مرّات دخول"
+            centerLabel="مرّات الدخول"
+            valueLabel="مرّات الدخول"
           />
         </ChartFrame>
 
@@ -401,15 +406,15 @@ const StatisticsPage: React.FC = () => {
               value: school.loginCount,
               meta: `${school.uniqueUsers} شخص مختلف`,
             }))}
-            valueLabel="عمليات الدخول"
+            valueLabel="مرّات الدخول"
           />
         </ChartFrame>
 
         <ChartFrame
           className="a-col-12"
-          title="عدد عمليات الدخول في كل ساعة من ساعات اليوم (00–23)"
+          title="عدد مرّات الدخول في كل ساعة من ساعات اليوم (00–23)"
         >
-          <ColumnChart data={fullDay} height={250} valueLabel="عمليات الدخول" />
+          <ColumnChart data={fullDay} height={250} valueLabel="مرّات الدخول" />
         </ChartFrame>
 
         <ChartFrame
@@ -430,14 +435,14 @@ const StatisticsPage: React.FC = () => {
               value: user.loginCount,
               meta: user.school || 'لا توجد مدرسة',
             }))}
-            valueLabel="عمليات الدخول"
+            valueLabel="مرّات الدخول"
           />
         </ChartFrame>
 
         <ChartFrame
           className="a-col-6"
-          title="آخر عمليات الدخول"
-          subtitle="آخر عمليات الدخول، الأحدث أولًا"
+          title="آخر مرّات الدخول"
+          subtitle="آخر مرّات الدخول، الأحدث أولًا"
         >
           {recent.length === 0 ? (
             <div className="chart-empty">لا توجد زيارات في هذه الفترة</div>
@@ -473,9 +478,9 @@ const StatisticsPage: React.FC = () => {
 
       <div className="danger-zone">
         <div>
-          <div className="danger-zone__title">إعادة تعيين عدّاد الزيارات</div>
+          <div className="danger-zone__title">إعادة تعيين عدّاد الدخول</div>
           <div className="danger-zone__body">
-            يمسح كل عمليات الدخول المسجّلة والعدّاد الكلي. لا يمكن التراجع عن هذا الإجراء.
+            يمسح كل مرّات الدخول المسجّلة والعدّاد الكلي. لا يمكن التراجع عن هذا الإجراء.
           </div>
         </div>
         <button type="button" className="btn btn--danger" onClick={() => setResetOpen(true)} disabled={resetting}>
@@ -494,7 +499,7 @@ const StatisticsPage: React.FC = () => {
             </div>
             <div className="modal-card__body">
               <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6 }}>
-                يمسح هذا عدّاد الزيارات وكل سجل عمليات الدخول. لا تتأثر المدارس والمستخدمون
+                يمسح هذا العدّاد وكل سجل مرّات الدخول. لا تتأثر المدارس والحسابات
                 والمقررات.
               </p>
               <div className="banner banner--error" style={{ marginTop: 14, marginBottom: 0 }}>

@@ -207,14 +207,14 @@ const OverviewPage: React.FC<OverviewPageProps> = ({
           hint={schools[0] ? `الأكبر: ${schools[0].school}` : 'لا توجد بيانات مدرسية بعد'}
         />
         <Kpi
-          label="أشخاص دخلوا المنصة"
+          label="أشخاص دخلوا"
           value={formatNumber(users.length)}
           hint={users[0] ? `أكثر شخص دخولًا: ${users[0].name}` : 'لا يوجد نشاط للمستخدمين بعد'}
         />
         <Kpi
           label="متوسط المرّات في اليوم"
           value={formatNumber(avgPerDay)}
-          hint={`محسوب على ${formatNumber(daily.length)} يومًا مسجّلًا`}
+          hint={`محسوب على ${formatNumber(daily.length)} يومًا في السجل`}
         />
         <Kpi
           label="إشعارات غير مقروءة"

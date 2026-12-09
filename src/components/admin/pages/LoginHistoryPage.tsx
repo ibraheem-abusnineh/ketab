@@ -178,7 +178,7 @@ const LoginHistoryPage: React.FC = () => {
           <div className="history-kpi__label">مجموع مرّات الدخول</div>
           <div className="history-kpi__value">{formatNumber(totalLogins)}</div>
           <div className="history-kpi__hint">
-            {formatNumber(daily.length)} يومًا · المستخدمون الفعليون فقط
+            {formatNumber(daily.length)} يومًا · بلا حسابات الإدارة
           </div>
         </div>
         <div className="history-kpi">
