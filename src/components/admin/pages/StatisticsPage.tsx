@@ -414,7 +414,7 @@ const StatisticsPage: React.FC = () => {
           className="a-col-12"
           title="عدد مرّات الدخول في كل ساعة من ساعات اليوم (00–23)"
         >
-          <ColumnChart data={fullDay} height={250} valueLabel="مرّات الدخول" />
+          <ColumnChart data={fullDay} height={320} valueLabel="مرّات الدخول" />
         </ChartFrame>
 
         <ChartFrame

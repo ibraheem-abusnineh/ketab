@@ -803,8 +803,12 @@
   height: auto;
   overflow: visible;
   direction: ltr;
+}
+
+.donut-chart {
   /* The card is as tall as the chart beside it; let the circle fill the
-     space it has rather than sit small in the corner. */
+     space it has rather than sit small in the corner. Only the donut is
+     capped — the column chart must span the full width of its plate. */
   max-width: 260px;
   margin: 0 auto;
 }
