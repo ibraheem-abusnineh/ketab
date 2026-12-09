@@ -104,9 +104,10 @@ const DonutChart: React.FC<DonutChartProps> = ({
             <span className="donut-legend__label" title={segment.label}>
               {segment.label}
             </span>
-            <span className="donut-legend__value">
+            {/* The count is the figure; the share stays in the tooltip so a
+                reader is never left choosing between two numbers. */}
+            <span className="donut-legend__value" title={`${Math.round(segment.fraction * 100)}% من المجموع`}>
               {formatNumber(segment.value)}
-              <em>{Math.round(segment.fraction * 100)}%</em>
             </span>
           </li>
         ))}

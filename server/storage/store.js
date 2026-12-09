@@ -35,6 +35,7 @@ const {
   DEFAULT_VISITS_DATA,
   DEFAULT_NOTIFICATIONS,
 } = require('./defaults');
+const { mergeVisitsData } = require('./visitsMerge');
 
 const REMOTE_BOOT_ENTITIES = ['visits', 'notifications', 'users'];
 const DEFAULT_FOR_ENTITY = {
@@ -157,7 +158,17 @@ function createStore({ local, remote }) {
         // Pull branch: remote has the canonical copy → write it to local
         // (entity.write dual-writes to local+remote, so remote stays in
         // sync too).
-        await entity.write(payload);
+        //
+        // For the visits store the pull is MERGED, not applied: a remote
+        // snapshot that is slightly behind (a failed remote write, or a
+        // second instance booting alongside this one) must never lower a
+        // counter the local store already counted.
+        let toWrite = payload;
+        if (name === 'visits') {
+          const localVisits = await local.read('visits');
+          if (localVisits) toWrite = mergeVisitsData(localVisits, payload);
+        }
+        await entity.write(toWrite);
         console.log(`Bootstrap: loaded ${name} from remote`);
         continue;
       }

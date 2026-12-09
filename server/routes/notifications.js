@@ -204,7 +204,9 @@ function createNotificationsRouter(store) {
       // legacy shape, but the array elements are now per-day aggregates
       // `{ nationalNumber, name, school, date, loginCount, pageViews, lastSeenAt }`.
       const resetData = { totalVisits: 0, loginHistory: [], courseActivity: [], contentRatings: [], contentViews: [], contentDurations: [] };
-      if (await visitsAccess.writeVisitsData(resetData)) {
+      // resetVisits opts out of the monotonic merge — the danger-zone reset
+      // must be able to zero the counters.
+      if (await visitsAccess.writeVisitsData(resetData, { resetVisits: true })) {
         console.log('Visit counter and login history reset successfully');
         res.json({
           success: true,

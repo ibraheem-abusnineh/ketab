@@ -127,6 +127,52 @@ describe('store.bootstrap()', () => {
   });
 });
 
+  test('a stale remote snapshot cannot lower the login counter', async () => {
+    // The remote copy is behind (a failed remote write, or a second
+    // instance booting alongside this one). Pulling it must not undo
+    // logins the local store already counted.
+    const localVisits = {
+      totalVisits: 229,
+      loginHistory: [
+        {
+          nationalNumber: '1',
+          name: 'A',
+          school: 'S',
+          date: '2026-12-01',
+          loginCount: 3,
+          pageViews: 0,
+          lastSeenAt: null,
+        },
+      ],
+    };
+    const remoteVisits = {
+      totalVisits: 220,
+      loginHistory: [
+        {
+          nationalNumber: '1',
+          name: 'A',
+          school: 'S',
+          date: '2026-12-01',
+          loginCount: 2,
+          pageViews: 0,
+          lastSeenAt: null,
+        },
+      ],
+    };
+    const { local, remote } = makeStubAdapters({
+      remoteReads: { visits: remoteVisits },
+    });
+    local.read.mockImplementation(async (name) =>
+      name === 'visits' ? JSON.parse(JSON.stringify(localVisits)) : null
+    );
+    const store = createStore({ local, remote });
+    await store.bootstrap();
+
+    const written = local.write.mock.calls.find((call) => call[0] === 'visits');
+    expect(written).toBeTruthy();
+    expect(written[1].totalVisits).toBe(229);
+    expect(written[1].loginHistory[0].loginCount).toBe(3);
+  });
 describe('composer wiring: store.bootstrap() called once at module load', () => {
   // This is the behavioural assertion from ticket #9:
   // the legacy ensureRuntimeDataFiles + syncFromS3 block in server/index.js
@@ -203,4 +249,5 @@ describe('composer wiring: store.bootstrap() called once at module load', () => 
     }
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   });
+
 });

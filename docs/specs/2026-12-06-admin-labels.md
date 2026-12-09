@@ -75,7 +75,7 @@ same metric, and cannot tell which course a content row belongs to.
 | T-09 | Hourly chart title | `النشاط حسب الساعة` + subtitle `عدد عمليات الدخول في كل ساعة من ساعات اليوم (00–23)` → one clear title | ✅ now reads `عدد مرّات الدخول في كل ساعة من ساعات اليوم (00–23)` |
 | T-10 | Heatmap title | `أوقات الاستخدام (أيام × ساعات)` → `متى دخل الناس؟ (اليوم × الساعة)` | ✅ |
 | T-11 | Heatmap subtitle | `عدد عمليات الدخول في كل يوم وكل ساعة` → removed | ✅ |
-| T-12 | Donut legend figures | reviewer highlighted 22 / 16 / 14 / 12 / 36 — is the number a count or a percentage? | ❓ |
+| T-12 | Donut legend figures | the reviewer highlighted 22 / 16 / 14 / 12 / 36. **Answer: it is a number.** The legend now shows the count only; the share moved to the hover title | ✅ |
 
 ### B — التقارير · نظرة عامة (Reports overview)
 
@@ -86,7 +86,7 @@ same metric, and cannot tell which course a content row belongs to.
 | T-15 | Donut subtitle | `حصة كل مدرسة من إجمالي عمليات الدخول` → removed | ✅ |
 | T-16 | School-bar subtitle | `دخول لكل مدرسة، مرتّبة من الأعلى` → removed | ✅ |
 | T-17 | KPI row | same five renames as T-02…T-05 | ✅ |
-| T-18 | Total kept moving while recording | 219 → 229 → 220 on the same screen — live traffic, but it reads as a bug | ❓ |
+| T-18 | Total kept moving while recording | 219 → 229 → 220 on the same screen. **It is live traffic — but a count of how many entered must never go down, and it did.** The boot sync pulled a stale remote copy over newer local data, and concurrent logins overwrote each other. Both fixed (see T-79…T-83) | ✅ |
 | T-19 | Duplicate KPI | `عدد حسابات الدليل` repeated the user count → removed | ✅ |
 
 ### D/E — التقارير · المدارس + المديريات (Schools + directorates)
@@ -100,7 +100,7 @@ same metric, and cannot tell which course a content row belongs to.
 | T-24 | Long school names in the chart | `الأمل الثانوية المختلطة للصم` was clipped to a ten-character stub. Labels now wrap to two lines (the full name is still on hover) | ✅ |
 | T-25 | Requests KPI | `طلبات بانتظار الرد` → `طلبات تعديل بانتظار القرار` | ✅ |
 | T-26 | Updates KPI | `تحديثات الملف` → `تعديلات على الملفات` | ✅ |
-| T-27 | Zero-activity directorates | `الكورة`, `زياد`, `ماركا` shown at 0 — keep or hide? | ❓ |
+| T-27 | Zero-activity directorates | `الكورة`, `زياد`, `ماركا` shown at 0 — **answer: keep them.** They are the official list, so a silent school is visible | ✅ |
 | T-28 | Directorates note | long circular paragraph → rewritten in plain Arabic | ✅ |
 | T-29 | Directorate table headers | `المستخدمون النشطون` / `عمليات الدخول` / `النسبة` → `أشخاص دخلوا` / `مرّات الدخول` / `حصة المديرية` | ✅ |
 | T-30 | School table headers | `الحسابات` / `المستخدمون الفريدون` / `عمليات الدخول` / `النسبة` → `حسابات` / `عدد الأشخاص` / `مرّات الدخول` / `حصة المدرسة` | ✅ |
@@ -140,7 +140,7 @@ same metric, and cannot tell which course a content row belongs to.
 | ID | Ticket | Status |
 |---|---|---|
 | T-51 | Users table in the reports · المستخدمون tab | `عدد الدخولات` → `مرّات الدخول` | ✅ |
-| T-52 | Backup page controls — reviewer selected several; intent unclear | ❓ |
+| T-52 | Backup page controls — reviewer selected several; intent unclear. **Answer: keep as it is**; its labels were aligned with the rest of the admin | ✅ |
 
 ---
 
@@ -186,7 +186,32 @@ have no ticket number above:
 | T-77 | `src/index.css` was rewritten CRLF→LF, hiding a 2-line change | ✅ |
 | T-78 | The chart's pointer→index mapping assumed the SVG kept its aspect ratio | ✅ |
 | T-79 | Final metric-name sweep: `عمليات الدخول`, `مرّات دخول`, `الزيارات`, `المدارس`, `المستخدمون`, `متوسط الوقت / شخص` still named the same metric differently | ✅ |
+| T-81 | Concurrent logins overwrote each other — every mutation is a read-modify-write with no lock, so two logins in the same moment lost one increment | ✅ |
+| T-82 | The boot sync pulled the remote copy over the local one, so a stale remote snapshot could lower the counter | ✅ |
+| T-83 | A write could erase a collection the caller never mentioned | ✅ |
 | T-80 | The account count had two names — the platform total and the filtered subset now read `حسابات على المنصة` and `حسابات مفلترة` | ✅ |
+
+### The counter could go down
+
+T-18 turned out to be a real defect, not just confusing display. Three
+mechanisms, all now closed:
+
+1. **Concurrent logins lost increments.** Every mutation is
+   read-modify-write, and Node handles requests concurrently — two logins
+   in the same moment both read the file, each incremented, each wrote, and
+   one increment vanished. All mutations now run through
+   `mutateVisitsData()`, which serialises them.
+2. **The boot sync overwrote newer local data with a stale remote copy.**
+   The remote is dual-written and pulled back at boot; if the remote lagged
+   (a failed write, or a second instance booting alongside), the pull
+   lowered the count. The pull is now a merge.
+3. **A write could erase a collection it never mentioned.** The merge now
+   carries untouched collections forward.
+
+The merge lives in `server/storage/visitsMerge.js` so both the store and the
+access layer use it. It takes the *larger* of every counter, so a stale
+writer can never move the number backwards — proved by a test and by
+20 parallel writes landing as exactly 20.
 
 ### How the checklist was verified
 

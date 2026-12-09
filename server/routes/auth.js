@@ -79,29 +79,31 @@ function createAuthRouter(store) {
       }
 
       // Track guest login in the per-day aggregate (ADR-0004, ticket #14).
-      const visitsData = await visitsAccess.readVisitsData();
-      visitsData.totalVisits += 1;
-      const now = new Date();
-      incrementLoginCount(visitsData, {
-        nationalNumber: guestUser.nationalNumber,
-        name: guestUser.name,
-        school: guestUser.school || '',
-        date: asiaAmmanDate(now),
-        at: now.toISOString(),
-      });
-      const loginCourse = String((req.body || {}).course || '').toLowerCase();
-      if (COURSE_IDS.includes(loginCourse)) {
-        incrementCourseActivity(visitsData, {
+      // One indivisible read-modify-write: two logins arriving together must
+      // not overwrite each other's increment.
+      await visitsAccess.mutateVisitsData(async (visitsData) => {
+        visitsData.totalVisits += 1;
+        const now = new Date();
+        incrementLoginCount(visitsData, {
           nationalNumber: guestUser.nationalNumber,
           name: guestUser.name,
           school: guestUser.school || '',
           date: asiaAmmanDate(now),
-          course: loginCourse,
-          logins: 1,
           at: now.toISOString(),
         });
-      }
-      await visitsAccess.writeVisitsData(visitsData);
+        const loginCourse = String((req.body || {}).course || '').toLowerCase();
+        if (COURSE_IDS.includes(loginCourse)) {
+          incrementCourseActivity(visitsData, {
+            nationalNumber: guestUser.nationalNumber,
+            name: guestUser.name,
+            school: guestUser.school || '',
+            date: asiaAmmanDate(now),
+            course: loginCourse,
+            logins: 1,
+            at: now.toISOString(),
+          });
+        }
+      });
 
       return res.json({
         success: true,
@@ -136,29 +138,30 @@ function createAuthRouter(store) {
       }
 
       // Track the login in the per-day aggregate (ADR-0004, ticket #14).
-      const visitsData = await visitsAccess.readVisitsData();
-      visitsData.totalVisits += 1;
-      const now = new Date();
-      incrementLoginCount(visitsData, {
-        nationalNumber: user.nationalNumber,
-        name: user.name,
-        school: user.school || '',
-        date: asiaAmmanDate(now),
-        at: now.toISOString(),
-      });
-      const loginCourse = String((req.body || {}).course || '').toLowerCase();
-      if (COURSE_IDS.includes(loginCourse)) {
-        incrementCourseActivity(visitsData, {
+      // One indivisible read-modify-write — see the guest path above.
+      await visitsAccess.mutateVisitsData(async (visitsData) => {
+        visitsData.totalVisits += 1;
+        const now = new Date();
+        incrementLoginCount(visitsData, {
           nationalNumber: user.nationalNumber,
           name: user.name,
           school: user.school || '',
           date: asiaAmmanDate(now),
-          course: loginCourse,
-          logins: 1,
           at: now.toISOString(),
         });
-      }
-      await visitsAccess.writeVisitsData(visitsData);
+        const loginCourse = String((req.body || {}).course || '').toLowerCase();
+        if (COURSE_IDS.includes(loginCourse)) {
+          incrementCourseActivity(visitsData, {
+            nationalNumber: user.nationalNumber,
+            name: user.name,
+            school: user.school || '',
+            date: asiaAmmanDate(now),
+            course: loginCourse,
+            logins: 1,
+            at: now.toISOString(),
+          });
+        }
+      });
 
       return res.json({
         success: true,

@@ -47,27 +47,34 @@ function createTrackingRouter(store) {
    // the per-day pageViews counter for the named visitor.
   router.post('/api/track-visit', async (req, res, next) => {
     try {
-      const visitsData = await visitsAccess.readVisitsData();
-      visitsData.totalVisits += 1;
-
-      // Ticket #14: extend the page-load endpoint to write the per-day
-      // aggregate when the body identifies the visitor. Anonymous
-      // page-loads (no nationalNumber in the body) skip the day-record
-      // step — `totalVisits` is incremented either way.
       const body = req.body || {};
-      if (body.nationalNumber && body.date) {
-        incrementPageViews(visitsData, {
-          nationalNumber: body.nationalNumber,
-          name: body.name || '',
-          school: body.school || '',
-          date: body.date,
-          at: new Date().toISOString(),
-        });
-      }
+      // One indivisible read-modify-write: page loads arrive in bursts, and
+      // two of them must not overwrite each other's increment.
+      const { ok: trackedOk, value: trackedTotal } = await visitsAccess.mutateVisitsData(
+        async (visitsData) => {
+          visitsData.totalVisits += 1;
 
-      if (await visitsAccess.writeVisitsData(visitsData, strictFromQuery(req))) {
-        console.log(`Visit tracked. Total visits: ${visitsData.totalVisits}`);
-        res.json({ success: true, totalVisits: visitsData.totalVisits });
+          // Ticket #14: extend the page-load endpoint to write the per-day
+          // aggregate when the body identifies the visitor. Anonymous
+          // page-loads (no nationalNumber in the body) skip the day-record
+          // step — `totalVisits` is incremented either way.
+          if (body.nationalNumber && body.date) {
+            incrementPageViews(visitsData, {
+              nationalNumber: body.nationalNumber,
+              name: body.name || '',
+              school: body.school || '',
+              date: body.date,
+              at: new Date().toISOString(),
+            });
+          }
+          return visitsData.totalVisits;
+        },
+        strictFromQuery(req)
+      );
+
+      if (trackedOk) {
+        console.log(`Visit tracked. Total visits: ${trackedTotal}`);
+        res.json({ success: true, totalVisits: trackedTotal });
       } else {
         res.status(500).json({ success: false, error: 'Failed to save visit data' });
       }
@@ -92,23 +99,26 @@ function createTrackingRouter(store) {
         return res.status(400).json({ success: false, error: 'Invalid course activity payload' });
       }
 
-      const visitsData = await visitsAccess.readVisitsData();
       const now = new Date();
-      const record = incrementCourseActivity(visitsData, {
-        nationalNumber: body.nationalNumber,
-        name: body.name || '',
-        school: body.school || '',
-        date: asiaAmmanDate(now),
-        course,
-        seconds,
-        logins,
-        at: now.toISOString(),
-      });
+      const { ok: writeOk, value: record } = await visitsAccess.mutateVisitsData(
+        async (visitsData) =>
+          incrementCourseActivity(visitsData, {
+            nationalNumber: body.nationalNumber,
+            name: body.name || '',
+            school: body.school || '',
+            date: asiaAmmanDate(now),
+            course,
+            seconds,
+            logins,
+            at: now.toISOString(),
+          }),
+        strictFromQuery(req)
+      );
 
       if (!record) {
         return res.status(400).json({ success: false, error: 'Could not record course activity' });
       }
-      if (await visitsAccess.writeVisitsData(visitsData, strictFromQuery(req))) {
+      if (writeOk) {
         return res.json({ success: true, record });
       }
       return res.status(500).json({ success: false, error: 'Failed to save course activity' });
@@ -126,16 +136,19 @@ function createTrackingRouter(store) {
   router.post('/api/track-content', async (req, res, next) => {
     try {
       const body = req.body || {};
-      const visitsData = await visitsAccess.readVisitsData();
       const now = new Date();
-      const record = incrementContentView(visitsData, {
-        contentType: String(body.contentType || '').toLowerCase(),
-        contentId: String(body.contentId || '').trim(),
-        date: asiaAmmanDate(now),
-        nationalNumber: String(body.nationalNumber || '').trim(),
-        name: body.name || '',
-        at: now.toISOString(),
-      });
+      const { ok: writeOk, value: record } = await visitsAccess.mutateVisitsData(
+        async (visitsData) =>
+          incrementContentView(visitsData, {
+            contentType: String(body.contentType || '').toLowerCase(),
+            contentId: String(body.contentId || '').trim(),
+            date: asiaAmmanDate(now),
+            nationalNumber: String(body.nationalNumber || '').trim(),
+            name: body.name || '',
+            at: now.toISOString(),
+          }),
+        strictFromQuery(req)
+      );
 
       if (!record) {
         return res.status(400).json({
@@ -143,7 +156,7 @@ function createTrackingRouter(store) {
           error: 'Invalid content view payload (contentType and contentId are required)',
         });
       }
-      if (await visitsAccess.writeVisitsData(visitsData, strictFromQuery(req))) {
+      if (writeOk) {
         return res.json({ success: true, views: record.views });
       }
       return res.status(500).json({ success: false, error: 'Failed to save the content view' });
@@ -161,21 +174,24 @@ function createTrackingRouter(store) {
     try {
       const body = req.body || {};
       const seconds = Math.max(0, Math.min(120, Number(body.seconds) || 0));
-      const visitsData = await visitsAccess.readVisitsData();
       const now = new Date();
-      const record = incrementContentDuration(visitsData, {
-        contentType: String(body.contentType || '').toLowerCase(),
-        contentId: String(body.contentId || '').trim(),
-        date: asiaAmmanDate(now),
-        nationalNumber: String(body.nationalNumber || '').trim(),
-        name: body.name || '',
-        seconds,
-        at: now.toISOString(),
-      });
+      const { ok: writeOk, value: record } = await visitsAccess.mutateVisitsData(
+        async (visitsData) =>
+          incrementContentDuration(visitsData, {
+            contentType: String(body.contentType || '').toLowerCase(),
+            contentId: String(body.contentId || '').trim(),
+            date: asiaAmmanDate(now),
+            nationalNumber: String(body.nationalNumber || '').trim(),
+            name: body.name || '',
+            seconds,
+            at: now.toISOString(),
+          }),
+        strictFromQuery(req)
+      );
       if (!record) {
         return res.status(400).json({ success: false, error: 'Invalid content time payload' });
       }
-      if (await visitsAccess.writeVisitsData(visitsData, strictFromQuery(req))) {
+      if (writeOk) {
         return res.json({ success: true, seconds: record.seconds });
       }
       return res.status(500).json({ success: false, error: 'Failed to save the content time' });
@@ -191,15 +207,18 @@ function createTrackingRouter(store) {
   router.post('/api/content-rating', async (req, res, next) => {
     try {
       const body = req.body || {};
-      const visitsData = await visitsAccess.readVisitsData();
-      const rating = setContentRating(visitsData, {
-        nationalNumber: String(body.nationalNumber || '').trim(),
-        name: body.name || '',
-        contentType: String(body.contentType || '').toLowerCase(),
-        contentId: String(body.contentId || '').trim(),
-        rating: body.rating,
-        at: new Date().toISOString(),
-      });
+      const { ok: ratingOk, value: rating } = await visitsAccess.mutateVisitsData(
+        async (visitsData) =>
+          setContentRating(visitsData, {
+            nationalNumber: String(body.nationalNumber || '').trim(),
+            name: body.name || '',
+            contentType: String(body.contentType || '').toLowerCase(),
+            contentId: String(body.contentId || '').trim(),
+            rating: body.rating,
+            at: new Date().toISOString(),
+          }),
+        strictFromQuery(req)
+      );
 
       if (!rating) {
         return res.status(400).json({
@@ -207,10 +226,10 @@ function createTrackingRouter(store) {
           error: 'Invalid rating payload (contentType, contentId and rating 1-5 are required)',
         });
       }
-      if (await visitsAccess.writeVisitsData(visitsData, strictFromQuery(req))) {
-        return res.json({ success: true, rating });
+      if (!ratingOk) {
+        return res.status(500).json({ success: false, error: 'Failed to save the rating' });
       }
-      return res.status(500).json({ success: false, error: 'Failed to save the rating' });
+      return res.json({ success: true, rating });
     } catch (error) {
       if (error instanceof StrictRemoteWriteError) return next(error);
       console.error('Error saving content rating:', error);

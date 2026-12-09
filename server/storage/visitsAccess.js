@@ -30,6 +30,7 @@
 
 const path = require('path');
 const { createStore } = require('./store');
+const { mergeVisitsData } = require('./visitsMerge');
 const { createLocalAdapter } = require('./localAdapter');
 const { createRemoteAdapter } = require('./remoteAdapter');
 
@@ -330,18 +331,50 @@ function defaultStore() {
   return createStore({ local, remote });
 }
 
+
 function createVisitsAccess({ store: providedStore, storeFactory = defaultStore, defaultValue = DEFAULT_VISITS_DATA } = {}) {
   if (!providedStore && !storeFactory) {
     throw new Error('createVisitsAccess requires either store or storeFactory');
   }
   let store = providedStore || null;
+  // One mutation at a time per access object. Node handles requests
+  // concurrently, so two logins arriving together would otherwise both read
+  // the same file, each increment, and each write — losing one increment.
+  let queue = Promise.resolve();
 
   function getStore() {
     if (!store) store = storeFactory();
     return store;
   }
 
+  /** Run a read-modify-write as one indivisible step. */
+  function serialize(task) {
+    const run = queue.then(task, task);
+    // Keep the chain alive even when a task rejects.
+    queue = run.then(
+      () => undefined,
+      () => undefined
+    );
+    return run;
+  }
+
   return {
+    /**
+     * Read, mutate and write the visits store as one indivisible step.
+     *
+     * Returns `{ ok, value }`: `ok` is false when the write failed, `value`
+     * is whatever the mutator returned. Concurrent callers are serialised,
+     * so two logins arriving together cannot overwrite each other.
+     */
+    async mutateVisitsData(mutator, opts = {}) {
+      return serialize(async () => {
+        const data = await this.readVisitsData();
+        const value = await mutator(data);
+        const written = await this.writeVisitsData(data, opts);
+        return { ok: Boolean(written), value };
+      });
+    },
+
     async readVisitsData() {
       const data = await getStore().visits.read();
       if (data && typeof data === 'object' && !Array.isArray(data)) {
@@ -360,7 +393,11 @@ function createVisitsAccess({ store: providedStore, storeFactory = defaultStore,
     },
 
     async writeVisitsData(visitsData, opts = {}) {
-      const result = await getStore().visits.write(visitsData, opts);
+      // Merge with what is stored so a counter can never go down, and so a
+      // concurrent write cannot silently drop another login's increment.
+      const stored = await getStore().visits.read();
+      const toWrite = opts.resetVisits ? visitsData : mergeVisitsData(stored, visitsData);
+      const result = await getStore().visits.write(toWrite, opts);
       if (!result || !result.ok) {
         if (result && result.error) {
           console.error('Visits store write failed:', result.error);
