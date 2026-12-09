@@ -1623,8 +1623,8 @@ const ReportsPage: React.FC = () => {
     <>
       <div className="grid">
         <Kpi label="كل الطلبات والتحديثات" value={n(notifications.length)} />
-        <Kpi label="بانتظار القرار" value={n(pendingRequests.length)} hint="بحاجة لمتابعة" />
-        <Kpi label="تمت المعالجة" value={n(resolvedRequests.length)} hint="موافقة أو رفض" />
+        <Kpi label="بانتظار القرار" value={n(pendingRequests.length)} />
+        <Kpi label="تمت المعالجة" value={n(resolvedRequests.length)} />
         <Kpi label="تعديلات على الملفات" value={n(updates.length)} />
       </div>
       <div className="grid g2" style={{ marginTop: 12 }}>
