@@ -206,6 +206,17 @@ The remaining differences are deliberate and stated here:
 
 ## 6. Open questions to answer before the next round
 
+Each one is marked on the **local** site (`localhost:3000/admin/dashboard`); the
+screenshots live in `docs/specs/screenshots/`.
+
+| # | Question | Where to look | Screenshot |
+|---|---|---|---|
+| 1 | **T-12** — in the donut legend, is the figure a count of logins or a percentage? The row shows `149` and `72%`; the centre shows `208` | الإحصاءات → «توزيع مرّات الدخول على المدارس» → the legend beside the circle | `T-12-donut-legend.png` |
+| 2 | **T-18** — the total moved `219 → 229 → 220` on one screen during the recording. Live traffic, or a caching bug? | الإحصاءات → the «مجموع مرّات الدخول» KPI | `T-18-total-moved.png` |
+| 3 | **T-27** — directorates with zero logins (اربد، العقية، الكورة، دس، مادبا، ناعور) are listed. Keep them visible so they can be chased, or hide them? | التقارير → المديريات → «مرّات الدخول حسب المديرية» | `T-27-zero-directorates.png` |
+| 4 | **T-52** — what exactly should change on the backup page? The labels are aligned, but the intent is unknown: the three restore actions (`تنزيل` / `معاينة (بدون كتابة)` / `استعادة الآن`), the mode radio, or the help block | النسخ الاحتياطي والاستعادة → the restore card's action row | `T-52-backup-page.png` |
+
+
 1. **T-12** — in the donut legend, is the figure a count of logins or a percentage of the total?
 2. **T-18** — the total changed three times during the recording. Confirm live traffic is expected and not a caching bug.
 3. **T-24** — should long school names be shortened in charts, or is the full official name required?
