@@ -17,8 +17,11 @@ import {
   countActiveSchools,
   countRegisteredSchools,
   dailySpan,
+  disambiguateSchools,
   filterActivityEvents,
+  GUEST_SCHOOL_NAMES,
   isAdminUser,
+  schoolKey,
 } from '../accountRules';
 import {
   CONTENT_COURSE_LABELS,
@@ -33,8 +36,10 @@ import {
 
 interface SchoolReport {
   school: string;
+  directorate?: string;
   loginCount: number;
   uniqueUsers: number;
+  isGuestBucket?: boolean;
 }
 
 interface UserReport {
@@ -342,8 +347,11 @@ const DualLine: React.FC<{ a: number[]; b: number[]; labels: string[] }> = ({ a,
    and this page cannot disagree about what a login is. These thin wrappers
    only adapt the shared results to the shapes this page renders. */
 
-function toSchoolReports(evts: VisitsResponse['visits']): SchoolAggregate[] {
-  return aggregateSchools(evts);
+function toSchoolReports(
+  evts: VisitsResponse['visits'],
+  directory: DirectoryUser[]
+): SchoolAggregate[] {
+  return aggregateSchools(evts, directory);
 }
 
 function toUserReports(evts: VisitsResponse['visits'], directory: DirectoryUser[]): UserReport[] {
@@ -496,7 +504,7 @@ const ReportsPage: React.FC = () => {
       const directory = usersData.users || [];
       const activityEvents = filterActivityEvents(visitsData.visits || [], directory);
 
-      setSchools(toSchoolReports(activityEvents));
+      setSchools(toSchoolReports(activityEvents, directory));
       setUsers(toUserReports(activityEvents, directory));
       setDaily(dailySpan(activityEvents, range.startDate || undefined, range.endDate || undefined));
       setEvents(activityEvents);
@@ -605,9 +613,14 @@ const ReportsPage: React.FC = () => {
 
   const schoolOptions = useMemo(
     () =>
-      Array.from(new Set(rawDirectory.map((user) => (user.school || '').trim()).filter(Boolean))).sort(
-        (a, b) => a.localeCompare(b, 'ar')
-      ),
+      Array.from(
+        new Set(
+          rawDirectory
+            .filter((user) => !isAdminUser(user))
+            .map((user) => (user.school || '').trim())
+            .filter((name) => name && !GUEST_SCHOOL_NAMES.includes(name))
+        )
+      ).sort((a, b) => a.localeCompare(b, 'ar')),
     [rawDirectory]
   );
 
@@ -637,8 +650,8 @@ const ReportsPage: React.FC = () => {
     [rawEvents, roleNumbers]
   );
   const schools = useMemo(
-    () => (roleNumbers ? toSchoolReports(events) : rawSchools),
-    [roleNumbers, events, rawSchools]
+    () => (roleNumbers ? toSchoolReports(events, rawDirectory) : rawSchools),
+    [roleNumbers, events, rawSchools, rawDirectory]
   );
   const users = useMemo(
     () => (roleNumbers ? toUserReports(events, rawDirectory) : rawUsers),
@@ -653,30 +666,42 @@ const ReportsPage: React.FC = () => {
     [roleNumbers, rawDirectory]
   );
 
-  /** Every school in the directory — including schools with no logins yet. */
+  /**
+   * Every school — including official schools with no logins yet.
+   *
+   * A school is name + directorate: two names repeat across directorates
+   * in the official list, and grouping by name alone merged them into one
+   * row (13 schools displayed as 11). Rows whose names still collide get
+   * the directorate appended, so no two rows read the same.
+   */
   const schoolRows = useMemo(() => {
     const map = new Map<
       string,
       { school: string; directorate: string; accounts: number; loginCount: number; uniqueUsers: number }
     >();
-    const keyOf = (name: string) => normalizeSchoolName(name);
-    const ensure = (name: string) => {
-      const key = keyOf(name);
+    const ensure = (name: string, directorate?: string) => {
+      const clean = (name || '').trim().replace(/^مدرسة\s+/, '');
+      if (!clean) return null;
+      const dir = directorate || dirForSchool(clean);
+      const key = schoolKey(clean, dir);
       const entry =
         map.get(key) ||
-        { school: name.trim(), directorate: dirForSchool(name), accounts: 0, loginCount: 0, uniqueUsers: 0 };
-      // display without the «مدرسة » prefix so merged duplicates read cleanly
-      entry.school = name.trim().replace(/^مدرسة\s+/, '');
+        { school: clean, directorate: dir, accounts: 0, loginCount: 0, uniqueUsers: 0 };
       map.set(key, entry);
       return entry;
     };
     directory.forEach((user) => {
+      if (isAdminUser(user)) return;
       const name = (user.school || '').trim();
-      if (!name) return;
-      ensure(name).accounts += 1;
+      if (!name || GUEST_SCHOOL_NAMES.includes(name)) return;
+      const entry = ensure(name, user.directorate);
+      if (entry) entry.accounts += 1;
     });
+    schoolDirectory.forEach((row) => ensure(row.school, row.directorate));
     schools.forEach((row) => {
-      const entry = ensure(row.school);
+      if (row.isGuestBucket) return;
+      const entry = ensure(row.school, row.directorate);
+      if (!entry) return;
       entry.loginCount += row.loginCount;
       entry.uniqueUsers += row.uniqueUsers;
     });
@@ -684,6 +709,9 @@ const ReportsPage: React.FC = () => {
       (a, b) => b.loginCount - a.loginCount || a.school.localeCompare(b.school, 'ar')
     );
   }, [directory, schools, dirForSchool]);
+
+  /** Same rows, but two same-named schools are told apart for charts/print. */
+  const schoolChartRows = useMemo(() => disambiguateSchools(schoolRows), [schoolRows]);
 
   /* ---- course usage (scoped by the active filters) ---- */
   const courseRows = useMemo(
@@ -833,9 +861,10 @@ const ReportsPage: React.FC = () => {
   const exportMain = () =>
     csvFor(
       'تقرير-أصوات-ترى',
-      ['المدرسة', 'حسابات', 'عدد الأشخاص', 'مرّات الدخول', 'الحالة'],
+      ['المدرسة', 'المديرية', 'حسابات', 'عدد الأشخاص', 'مرّات الدخول', 'الحالة'],
       schoolRows.map((school) => [
         school.school,
+        school.directorate || '',
         school.accounts,
         school.uniqueUsers,
         school.loginCount,
@@ -847,7 +876,7 @@ const ReportsPage: React.FC = () => {
     const logoUrl = `${window.location.origin}/qra-logo.svg`;
     const generated = new Date().toLocaleString('ar-JO-u-nu-latn', { timeZone: 'Asia/Amman' });
     const maxSchoolValue = schools.length > 0 ? Math.max(...schools.map((row) => row.loginCount)) : 1;
-    const schoolTrs = schoolRows
+    const schoolTrs = disambiguateSchools(schoolRows)
       .map((school) => {
         const width = maxSchoolValue > 0 ? (school.loginCount / maxSchoolValue) * 100 : 0;
         return `<tr>
@@ -969,7 +998,7 @@ const ReportsPage: React.FC = () => {
 
   <section class="kpis">
     <div class="kpi"><div class="label">مجموع مرّات الدخول</div><div class="value">${n(totalLogins)}</div></div>
-    <div class="kpi"><div class="label">مدارس سجّلت دخولًا</div><div class="value">${n(schools.length)}</div></div>
+    <div class="kpi"><div class="label">مدارس سجّلت دخولًا</div><div class="value">${n(countActiveSchools(schools))}</div></div>
     <div class="kpi"><div class="label">أشخاص دخلوا</div><div class="value">${n(activeUsers)}</div></div>
     <div class="kpi"><div class="label">متوسط المرّات في اليوم</div><div class="value">${n(daily.length > 0 ? Math.round(totalLogins / daily.length) : 0)}</div></div>
   </section>
@@ -1008,7 +1037,7 @@ const ReportsPage: React.FC = () => {
   </section>
 
   <section class="summary">
-    <div><div class="label">مدارس سجّلت دخولًا</div><div class="value">${n(schools.length)}</div></div>
+    <div><div class="label">مدارس سجّلت دخولًا</div><div class="value">${n(countActiveSchools(schools))}</div></div>
     <div><div class="label">أشخاص دخلوا</div><div class="value">${n(activeUsers)}</div></div>
     <div><div class="label">مجموع مرّات الدخول</div><div class="value">${n(totalLogins)}</div></div>
   </section>
@@ -1093,10 +1122,8 @@ const ReportsPage: React.FC = () => {
       <div className="card" style={{ marginTop: 12 }}>
         <h3>الدخول</h3>
         <Bars
-          rows={[...schoolRows]
-            .sort((a, b) => b.loginCount - a.loginCount || a.school.localeCompare(b.school, 'ar'))
-            .map((row) => [row.school, row.loginCount] as [string, number])}
-          max={Math.max(...schoolRows.map((row) => row.loginCount), 1)}
+          rows={schoolChartRows.map((row) => [row.school, row.loginCount] as [string, number])}
+          max={Math.max(...schoolChartRows.map((row) => row.loginCount), 1)}
         />
       </div>
     </>

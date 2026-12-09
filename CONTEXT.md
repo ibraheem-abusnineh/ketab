@@ -57,7 +57,7 @@ The read-side reductions over `loginHistory`: bySchool, byTime, userHistory, byU
 _Avoid_: stats helper (the reductions are reused by reports, not just stats), calculator (the reductions are read-time, not compute)
 
 **ActivityRules**:
-The admin-side reductions over login events: `src/components/admin/accountRules.ts`. It decides who counts (administration accounts do not; guests do), how a day is bounded (Asia/Amman), how a school is named (spelling variants collapse; guests, who never named one, are bucketed as «زوار بلا مدرسة»), and how many logins a person made. Every admin figure derives from it, so a number shown twice is the same number.
+The admin-side reductions over login events: `src/components/admin/accountRules.ts`. It decides who counts (administration accounts do not; guests do), how a day is bounded (Asia/Amman), how a school is identified (spelling variants collapse, but the directorate is part of the identity because names repeat; guests, who never named one, are bucketed as «زوار بلا مدرسة»), and how many logins a person made. Every admin figure derives from it, so a number shown twice is the same number.
 _Avoid_: account (CONTEXT.md reserves it for the registry, not the person), stats helper, login filter
 
 **ContentLabel**:
@@ -97,8 +97,8 @@ The unique identifier for a User (parent, teacher, etc.). Distinct from a phone 
 _Avoid_: ID (overloaded; admin IDs and notification IDs are different), user ID (redundant with the role)
 
 **School**:
-A string field on a User, free-form. Distinct from a Directorate (the parent organization).
-_Avoid_: institution (broader), organization (used for the qra-employ role)
+A string field on a User. Identified by its name **together with its Directorate**: the official list repeats two names in different directorates («الأمل للصم» in مادبا and ذيبان), so a name alone is not a school. Spelling variants of one school collapse; two directorates of the same name do not.
+_Avoid_: institution (broader), organization (used for the qra-employ role), school name (that is the label, not the identity)
 
 **Directorate**:
 The parent organization of a School. Free-form string.

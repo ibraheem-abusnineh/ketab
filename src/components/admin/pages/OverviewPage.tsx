@@ -1,6 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { getJson, UsersResponse, VisitsResponse } from '../api';
-import { aggregateSchools, aggregateUsers, dailySpan, filterActivityEvents } from '../accountRules';
+import {
+  aggregateSchools,
+  aggregateUsers,
+  countActiveSchools,
+  dailySpan,
+  filterActivityEvents,
+} from '../accountRules';
 import { AdminNotification, AdminTab } from '../types';
 import { Banner, EmptyState, Kpi, Loading, PageHeader, formatDate, formatDateTime, formatNumber, todayKey } from '../ui';
 import LineChart from '../charts/LineChart';
@@ -29,6 +35,9 @@ const OverviewPage: React.FC<OverviewPageProps> = ({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
+  /** The guest bucket is not a school, so it cannot be "the school". */
+  const activeSchools = schools.filter((school) => !school.isGuestBucket);
+
   const fetchOverview = useCallback(async () => {
     try {
       setLoading(true);
@@ -40,7 +49,7 @@ const OverviewPage: React.FC<OverviewPageProps> = ({
       const events = filterActivityEvents(visitRows.visits || [], directory);
 
       setTotalLogins(events.length);
-      setSchools(aggregateSchools(events));
+      setSchools(aggregateSchools(events, directory));
       setUsers(aggregateUsers(events, directory));
       setDaily(dailySpan(events));
       setVisits(events);
@@ -143,7 +152,7 @@ const OverviewPage: React.FC<OverviewPageProps> = ({
               </div>
               <div className="hero-stats">
                 <span>
-                  <b>{formatNumber(schools.length)}</b> مدرسة
+                  <b>{formatNumber(countActiveSchools(schools))}</b> مدرسة
                 </span>
                 <span>
                   <b>{formatNumber(users.length)}</b> أشخاص دخلوا
@@ -194,7 +203,7 @@ const OverviewPage: React.FC<OverviewPageProps> = ({
           <div className="hero-today__row">
             <span>أكثر مدرسة نشاطًا</span>
             <strong style={{ fontFamily: 'inherit', fontSize: 11 }}>
-              {schools[0]?.school || '—'}
+              {activeSchools[0]?.school || '—'}
             </strong>
           </div>
         </section>
@@ -203,8 +212,8 @@ const OverviewPage: React.FC<OverviewPageProps> = ({
       <div className="kpi-grid">
         <Kpi
           label="مدارس سجّلت دخولًا"
-          value={formatNumber(schools.length)}
-          hint={schools[0] ? `الأكبر: ${schools[0].school}` : 'لا توجد بيانات مدرسية بعد'}
+          value={formatNumber(countActiveSchools(schools))}
+          hint={activeSchools[0] ? `الأكبر: ${activeSchools[0].school}` : 'لا توجد بيانات مدرسية بعد'}
         />
         <Kpi
           label="أشخاص دخلوا"

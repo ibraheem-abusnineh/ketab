@@ -19,7 +19,7 @@
  *     the same school collapse into one row. Guests, who never named a
  *     school, are bucketed apart instead of being counted as one.
  */
-import { normalizeSchoolName } from '../../data/schoolDirectory';
+import { normalizeDirectorate, normalizeSchoolName } from '../../data/schoolDirectory';
 
 /** Schools whose accounts are internal, not real learners. */
 export const INTERNAL_SCHOOLS = ['QRA', 'dev team', 'زيارة عامة'];
@@ -103,6 +103,8 @@ export function filterActivityEvents<T extends LoginEventLike>(
 
 export interface SchoolAggregate {
   school: string;
+  /** The school's directorate — part of its identity (names repeat). */
+  directorate?: string;
   loginCount: number;
   uniqueUsers: number;
   /** True for the guest bucket — real visitors who never named a school. */
@@ -116,29 +118,61 @@ export interface SchoolAggregate {
  * it would top the "most active schools" chart and inflate the totals.
  */
 export const GUEST_SCHOOL_BUCKET = 'زوار بلا مدرسة';
-const GUEST_SCHOOL_NAMES = ['زيارة عامة'];
+export const GUEST_SCHOOL_NAMES = ['زيارة عامة'];
 
-/** Normalised grouping key for a school name (spelling variants collapse). */
-export function schoolKey(name: string): string {
-  return normalizeSchoolName(name || '').trim();
+/**
+ * Normalised grouping key for a school.
+ *
+ * The name alone is not an identity: the official list has «الأمل للصم» in
+ * مادبا and again in ذيبان, and «الأمل الثانوية المختلطة للصم» in السلط and
+ * الكورة. Grouping by name merged those pairs (13 schools counted as 11),
+ * so the directorate is part of the key whenever it is known.
+ */
+export function schoolKey(name: string, directorate?: string): string {
+  const school = normalizeSchoolName(name || '').trim();
+  const dir = normalizeDirectorate(directorate || '').trim();
+  return dir ? `${school}|${dir}` : school;
 }
 
-/** Logins and distinct users per school, most active first. */
-export function aggregateSchools(events: LoginEventLike[]): SchoolAggregate[] {
+/**
+ * Logins and distinct users per school, most active first.
+ *
+ * Pass the directory so each login can be resolved to its school and
+ * directorate: same-named schools in different directorates stay apart,
+ * and a stale school string on a login event cannot invent a school.
+ */
+export function aggregateSchools(
+  events: LoginEventLike[],
+  directory: AccountLike[] = []
+): SchoolAggregate[] {
+  const accounts = new Map(directory.map((user) => [user.nationalNumber || '', user]));
   const map = new Map<
     string,
-    { label: string; counts: Map<string, number>; loginCount: number; users: Set<string> }
+    {
+      label: string;
+      directorate: string;
+      counts: Map<string, number>;
+      loginCount: number;
+      users: Set<string>;
+    }
   >();
   events.forEach((event) => {
-    const raw = (event.school || 'غير معروف').trim() || 'غير معروف';
+    const account = accounts.get(event.nationalNumber);
+    const raw = (account?.school || event.school || 'غير معروف').trim() || 'غير معروف';
     const isGuest = GUEST_SCHOOL_NAMES.includes(raw);
     const label = isGuest ? GUEST_SCHOOL_BUCKET : raw.replace(/^مدرسة\s+/, '');
+    const directorate = normalizeDirectorate(account?.directorate || '');
     // Spelling variants of one school must land on one row, so group by the
-    // normalised name but keep the friendliest original as the label.
-    const key = isGuest ? GUEST_SCHOOL_BUCKET : schoolKey(raw) || label;
+    // normalised identity but keep the friendliest original as the label.
+    const key = isGuest ? GUEST_SCHOOL_BUCKET : schoolKey(raw, directorate) || label;
     const entry =
-      map.get(key) ||
-      { label, counts: new Map<string, number>(), loginCount: 0, users: new Set<string>() };
+      map.get(key) || {
+        label,
+        directorate: account?.directorate || '',
+        counts: new Map<string, number>(),
+        loginCount: 0,
+        users: new Set<string>(),
+      };
     entry.loginCount += 1;
     entry.users.add(event.nationalNumber);
     entry.counts.set(label, (entry.counts.get(label) || 0) + 1);
@@ -148,14 +182,29 @@ export function aggregateSchools(events: LoginEventLike[]): SchoolAggregate[] {
     }
     map.set(key, entry);
   });
-  return Array.from(map.entries())
-    .map(([key, value]) => ({
-      school: value.label,
-      loginCount: value.loginCount,
-      uniqueUsers: value.users.size,
-      isGuestBucket: key === GUEST_SCHOOL_BUCKET,
-    }))
-    .sort((a, b) => b.loginCount - a.loginCount);
+  const rows = Array.from(map.entries()).map(([key, value]) => ({
+    school: value.label,
+    directorate: value.directorate,
+    loginCount: value.loginCount,
+    uniqueUsers: value.users.size,
+    isGuestBucket: key === GUEST_SCHOOL_BUCKET,
+  }));
+  return disambiguateSchools(rows);
+}
+
+/**
+ * Two schools can share a name. Append the directorate to the label of any
+ * row whose name is not unique, so neither chart shows two identical rows.
+ */
+export function disambiguateSchools<T extends SchoolAggregate>(rows: T[]): T[] {
+  const seen = new Map<string, number>();
+  rows.forEach((row) => seen.set(row.school, (seen.get(row.school) || 0) + 1));
+  const labelled = rows.map((row) =>
+    (seen.get(row.school) || 0) > 1 && row.directorate
+      ? { ...row, school: `${row.school} — ${row.directorate}` }
+      : row
+  );
+  return labelled.sort((a, b) => b.loginCount - a.loginCount);
 }
 
 export interface UserAggregate {
@@ -201,17 +250,45 @@ export function aggregateUsers(
     .sort((a, b) => b.loginCount - a.loginCount);
 }
 
-/** Schools that hold at least one learner account, spelling variants merged. */
+/**
+ * Schools that hold at least one learner account.
+ *
+ * A school is name + directorate: the official list repeats two names in
+ * different directorates, and merging them undercounted the platform by
+ * two schools. Accounts that do not carry a directorate still count once;
+ * when every other account of that name agrees on one directorate it is
+ * reused, so a partially-filled directory cannot split one school in two.
+ */
 export function countRegisteredSchools(directory: AccountLike[]): number {
-  const names = new Set<string>();
-  directory.forEach((user) => {
-    if (isAdminUser(user)) return;
+  const knownDirectors = new Map<string, Set<string>>();
+  const learnerSchools = (user: AccountLike): string => {
+    if (isAdminUser(user)) return '';
     const raw = (user.school || '').trim();
-    if (GUEST_SCHOOL_NAMES.includes(raw)) return; // never named a school
-    const school = schoolKey(raw);
-    if (school) names.add(school);
+    if (!raw || GUEST_SCHOOL_NAMES.includes(raw)) return ''; // never named a school
+    return raw;
+  };
+  directory.forEach((user) => {
+    const raw = learnerSchools(user);
+    if (!raw) return;
+    const dir = normalizeDirectorate(user.directorate || '');
+    if (!dir) return;
+    const name = normalizeSchoolName(raw);
+    const set = knownDirectors.get(name) || new Set<string>();
+    set.add(dir);
+    knownDirectors.set(name, set);
   });
-  return names.size;
+
+  const schools = new Set<string>();
+  directory.forEach((user) => {
+    const raw = learnerSchools(user);
+    if (!raw) return;
+    const own = normalizeDirectorate(user.directorate || '');
+    const known = knownDirectors.get(normalizeSchoolName(raw));
+    const directorate = own || (known && known.size === 1 ? Array.from(known)[0] : '');
+    const school = schoolKey(raw, directorate);
+    if (school) schools.add(school);
+  });
+  return schools.size;
 }
 
 /** Schools that actually had logins, excluding the guest bucket. */

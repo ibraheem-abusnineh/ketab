@@ -190,7 +190,7 @@ const StatisticsPage: React.FC = () => {
       const events = filterActivityEvents(visitRows.visits || [], directory);
 
       setDirectory(directory);
-      setSchools(aggregateSchools(events));
+      setSchools(aggregateSchools(events, directory));
       setUserHistory(
         aggregateUsers(events, directory).map((row) => ({
           nationalNumber: row.nationalNumber,

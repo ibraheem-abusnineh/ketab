@@ -3,6 +3,7 @@ import {
   aggregateHourly,
   aggregateSchools,
   aggregateUsers,
+  countRegisteredSchools,
   countRegisteredUsers,
   filterActivityEvents,
   isAdminUser,
@@ -155,5 +156,42 @@ describe('accountRules aggregates stay in sync', () => {
     expect(guest).toBeTruthy();
     expect(guest?.school).toBe('زوار بلا مدرسة');
     expect(schools.filter((s) => !s.isGuestBucket)).toHaveLength(1);
+  });
+});
+
+describe('a school is a name and a directorate', () => {
+  const directory = [
+    account({ nationalNumber: '1', school: 'الأمل للصم', directorate: 'مادبا' }),
+    account({ nationalNumber: '2', school: 'الأمل للصم', directorate: 'ذيبان' }),
+    account({ nationalNumber: '3', school: 'الأمل للصم', directorate: 'ذيبان' }),
+    account({ nationalNumber: '4', school: 'مدرسة الأمل للصم', directorate: 'مادبا' }),
+  ];
+
+  test('the same name in two directorates counts as two schools', () => {
+    expect(countRegisteredSchools(directory)).toBe(2);
+  });
+
+  test('spelling variants of one school still collapse', () => {
+    // «مدرسة الأمل للصم» and «الأمل للصم» in مادبا are one school.
+    expect(countRegisteredSchools(directory.slice(0, 1).concat(directory.slice(3)))).toBe(1);
+  });
+
+  test('an account with no directorate does not split its school in two', () => {
+    expect(
+      countRegisteredSchools([
+        account({ school: 'الأمل للصم', directorate: 'مادبا' }),
+        account({ school: 'مدرسة الأمل للصم', directorate: '' }),
+      ])
+    ).toBe(1);
+  });
+
+  test('rows that would read the same get the directorate appended', () => {
+    const events = [
+      { nationalNumber: '1', school: 'الأمل للصم', timestamp: '2026-04-01T08:00:00Z' },
+      { nationalNumber: '2', school: 'الأمل للصم', timestamp: '2026-04-01T09:00:00Z' },
+    ];
+    const schools = aggregateSchools(events, directory);
+    expect(schools).toHaveLength(2);
+    expect(schools.map((s) => s.school).sort()).toEqual(['الأمل للصم — ذيبان', 'الأمل للصم — مادبا']);
   });
 });
