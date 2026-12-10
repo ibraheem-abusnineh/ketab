@@ -19,6 +19,13 @@ interface DataSummary {
   coursesLocked: number;
   coursesTotal: number;
   adminUsername: string | null;
+  /** Row counts of the tracked collections that live inside visits.json. */
+  content?: {
+    contentViews: number;
+    contentDurations: number;
+    contentRatings: number;
+    courseActivity: number;
+  };
 }
 
 interface AppliedRow {
@@ -28,6 +35,12 @@ interface AppliedRow {
   updated?: number;
   total?: number;
   records?: number;
+  content?: {
+    contentViews: number;
+    contentDurations: number;
+    contentRatings: number;
+    courseActivity: number;
+  };
 }
 
 interface ImportResult {
@@ -46,6 +59,18 @@ const ENTITY_LABELS: Record<string, string> = {
   courses: 'المقررات',
   admin: 'بيانات مدير النظام',
 };
+
+/** The tracked collections stored inside visits.json, in report vocabulary. */
+const CONTENT_ROWS: Array<{ key: keyof NonNullable<DataSummary['content']>; label: string }> = [
+  { key: 'contentViews', label: 'سجل فتح المحتوى' },
+  { key: 'contentDurations', label: 'سجل وقت المحتوى' },
+  { key: 'contentRatings', label: 'تقييمات المحتوى' },
+  { key: 'courseActivity', label: 'نشاط المقررات' },
+];
+
+/** How many tracking rows a restore actually carried in. */
+const contentRowCount = (content?: AppliedRow['content']): number =>
+  content ? Object.values(content).reduce((sum, value) => sum + value, 0) : 0;
 
 function todayStamp(): string {
   const now = new Date();
@@ -198,8 +223,9 @@ const DataPage: React.FC = () => {
         <ul className="data-help__list">
           <li>
             <strong>النسخة الاحتياطية تخصّ المنصّة نفسها</strong>، وليست ملفات خارجية مثل مستندات
-            المعلمين: تشمل الدليل (الحسابات)، مرّات الدخول، الإشعارات، وحالة المقررات
-            (فتح/إغلاق). وبيانات مدير النظام تُضمَّن فقط إذا فعّلت الخيار.
+            المعلمين: تشمل الدليل (الحسابات)، مرّات الدخول، الإشعارات، وحالة المقررات (فتح/إغلاق).
+            وبيانات المحتوى والمقررات —فُتح كم مرة، وكم دقيقة، وبأي تقييم— تُحفظ داخل نسخة الزيارات
+            نفسها، وكذلك نشاط المقررات. وبيانات مدير النظام تُضمَّن فقط إذا فعّلت الخيار.
           </li>
           <li>
             <strong>«حساب المدير: admin»</strong> هو اسم مستخدم لوحة الإدارة المحفوظ في{' '}
@@ -237,14 +263,45 @@ const DataPage: React.FC = () => {
         />
       </div>
 
+      <section className="data-card" style={{ marginTop: 12 }}>
+        <header className="data-card__head">
+          <div>
+            <h3 className="data-card__title">ما الاحتياطي عن بيانات المحتوى والمقررات</h3>
+            <p className="data-card__sub">
+              هذه السجلات محفوظة داخل نسخة الزيارات نفسها، ومعها تُستعاد. إن كان العدّ صفرًا فمعناه أن
+              أحدًا لم يفتح محتوى في هذه النسخة بعد، لا أن النسخة تخلو منه.
+            </p>
+          </div>
+          <Icon name="database" size={22} />
+        </header>
+        <div className="table-wrap" style={{ border: 0 }}>
+          <table className="ledger">
+            <thead>
+              <tr>
+                <th>السجل</th>
+                <th>كم سجلًا في النسخة</th>
+              </tr>
+            </thead>
+            <tbody>
+              {CONTENT_ROWS.map((row) => (
+                <tr key={row.key}>
+                  <td className="ledger__name">{row.label}</td>
+                  <td className="num">{formatNumber(summary?.content?.[row.key] || 0)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
       <div className="data-grid">
         <section className="data-card">
           <header className="data-card__head">
             <div>
               <h3 className="data-card__title">1 · تنزيل نسخة احتياطية</h3>
               <p className="data-card__sub">
-                ملف JSON واحد يضم المستخدمين والزيارات والإشعارات وأقفال المقررات. احتفظ به في مكان
-                آمن قبل الدفع.
+                ملف JSON واحد يضم المستخدمين والزيارات (ومعها بيانات المحتوى ونشاط المقررات)
+                والإشعارات وأقفال المقررات. احتفظ به في مكان آمن قبل الدفع.
               </p>
             </div>
             <Icon name="database" size={22} />
@@ -442,7 +499,7 @@ const DataPage: React.FC = () => {
                           : row.entity === 'notifications' && row.added !== undefined
                           ? `أُضيف: ${formatNumber(row.added)} · حُدّث: ${formatNumber(row.updated || 0)} · الإجمالي: ${formatNumber(row.total || 0)}`
                           : row.entity === 'visits'
-                          ? `مرّات الدخول: ${formatNumber(row.total || 0)} · سجلات يومية: ${formatNumber(row.records || 0)}`
+                          ? `مرّات الدخول: ${formatNumber(row.total || 0)} · سجلات يومية: ${formatNumber(row.records || 0)} · سجلات محتوى ومقررات: ${formatNumber(contentRowCount(row.content))}`
                           : `${formatNumber(row.total || 0)} سجلات`}
                       </td>
                     </tr>

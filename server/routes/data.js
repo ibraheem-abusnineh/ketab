@@ -34,6 +34,18 @@ const {
 
 const ENTITIES = ['users', 'visits', 'notifications', 'courses', 'admin'];
 const COURSE_IDS = ['arabic', 'english', 'math', 'awareness'];
+/**
+ * The tracked collections that live inside `visits.json` beside the login
+ * history. Restoring a backup must carry all of them: they are not derived,
+ * they are the only record of what was opened, for how long and how it was
+ * rated. Missing keys are simply absent (legacy files predate them).
+ */
+const VISITS_COLLECTIONS = [
+  'contentViews',
+  'contentDurations',
+  'contentRatings',
+  'courseActivity',
+];
 const BACKUP_FORMAT = 'ketab-backup';
 const BACKUP_VERSION = 1;
 
@@ -52,6 +64,16 @@ function isPlainObject(value) {
 
 function normalizeText(value) {
   return typeof value === 'string' ? value : value === undefined || value === null ? '' : String(value);
+}
+
+/** Row count of each tracked collection inside a visits payload. */
+function countVisitsCollections(visitsData) {
+  const source = isPlainObject(visitsData) ? visitsData : {};
+  const counts = {};
+  for (const key of VISITS_COLLECTIONS) {
+    counts[key] = Array.isArray(source[key]) ? source[key].length : 0;
+  }
+  return counts;
 }
 
 /** Filename → entity, tolerant of "Users (1).json" and "notifications.json". */
@@ -95,7 +117,20 @@ function validateEntity(name, value) {
         return sum + (Number.isFinite(count) && count > 0 ? count : 0);
       }, 0);
     }
-    return { ok: true, value: { totalVisits, loginHistory } };
+
+    // Content and course tracking rides in this same file. Rebuilding the
+    // object with only `totalVisits` + `loginHistory` would write the restore
+    // back without any of it — a restore that silently erases the content
+    // reports. Carry every collection through, validating the ones present.
+    const restored = { totalVisits, loginHistory };
+    for (const key of VISITS_COLLECTIONS) {
+      if (value[key] === undefined) continue;
+      if (!Array.isArray(value[key])) {
+        return { ok: false, error: `visits.${key} must be an array` };
+      }
+      restored[key] = value[key];
+    }
+    return { ok: true, value: restored };
   }
 
   if (name === 'notifications') {
@@ -269,6 +304,7 @@ function createDataRouter(store) {
           coursesLocked: COURSE_IDS.filter((id) => courseMap[id] && courseMap[id].locked).length,
           coursesTotal: COURSE_IDS.length,
           adminUsername: admin && admin.username ? admin.username : null,
+          content: countVisitsCollections(visitsData),
         },
       });
     } catch (error) {
@@ -313,6 +349,7 @@ function createDataRouter(store) {
             notifications: data.notifications.length,
             courses: Object.keys(data.courses).length,
             admin: includeAdmin && admin ? 1 : 0,
+            content: countVisitsCollections(data.visits),
           },
           data,
         },
@@ -442,7 +479,10 @@ function createDataRouter(store) {
             entity: 'visits',
             action: 'replace',
             total: Number(collected.visits.totalVisits) || 0,
-            records: Array.isArray(collected.visits.loginHistory) ? collected.visits.loginHistory.length : 0,
+            records: Array.isArray(collected.visits.loginHistory)
+              ? collected.visits.loginHistory.length
+              : 0,
+            content: countVisitsCollections(collected.visits),
           });
           if (mode === 'merge') {
             warnings.push('visits cannot be merged — it was replaced');

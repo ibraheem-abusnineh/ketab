@@ -195,6 +195,7 @@ have no ticket number above:
 | T-87 | The small hint lines under the report KPI cards («من 5», «خلال الفترة المحددة», «حسب الفلاتر الحالية» …) were clutter; the label and the number say enough | ✅ |
 | T-88 | In the content table, «النوع» is now «نشاط», and «عرض» no longer unfolds a panel under the table — the viewers/raters lists open in a popup over the page | ✅ |
 | T-89 | «المقررات» and «المحتوى والتقييمات» were two tabs about the same thing. Merged into one tab with two labelled sections (course totals, then content and ratings); the duplicate per-person «حسب المقرر» table was dropped | ✅ |
+| T-90 | Restoring a backup silently deleted the content reports: the importer rebuilt `visits.json` from `totalVisits` + `loginHistory` only, dropping `contentViews`, `contentDurations`, `contentRatings` and `courseActivity` — so the «المقررات والمحتوى» tab emptied after a restore even though the backup file held the rows. The importer now carries every collection through, rejecting one that is not an array. The backup page also lists what it holds, so a zero and a missing figure cannot be mistaken for each other | ✅ |
 | T-80 | The account count had two names — the platform total and the filtered subset now read `حسابات على المنصة` and `حسابات مفلترة` | ✅ |
 
 ### The counter could go down

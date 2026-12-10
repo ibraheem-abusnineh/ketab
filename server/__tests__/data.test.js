@@ -47,6 +47,35 @@ describe('data router helpers', () => {
     expect(res.value.totalVisits).toBe(7);
   });
 
+  test('validateEntity keeps the content collections that ride inside visits', () => {
+    // Restoring a backup used to rebuild visits as { totalVisits, loginHistory }
+    // and silently drop these, so a restore erased every content report.
+    const res = validateEntity('visits', {
+      totalVisits: 9,
+      loginHistory: [{ nationalNumber: '1', date: '2026-12-01', loginCount: 9 }],
+      contentViews: [{ contentType: 'number', contentId: '1', date: '2026-12-01', views: 4 }],
+      contentDurations: [{ contentType: 'number', contentId: '1', date: '2026-12-01', seconds: 90 }],
+      contentRatings: [{ contentType: 'number', contentId: '1', nationalNumber: '1', rating: 5 }],
+      courseActivity: [{ nationalNumber: '1', date: '2026-12-01', course: 'arabic', seconds: 60 }],
+    });
+    expect(res.ok).toBe(true);
+    expect(res.value.contentViews).toHaveLength(1);
+    expect(res.value.contentDurations).toHaveLength(1);
+    expect(res.value.contentRatings).toHaveLength(1);
+    expect(res.value.courseActivity).toHaveLength(1);
+    expect(res.value.totalVisits).toBe(9);
+  });
+
+  test('validateEntity rejects a content collection that is not an array', () => {
+    const res = validateEntity('visits', {
+      totalVisits: 1,
+      loginHistory: [],
+      contentViews: { not: 'an array' },
+    });
+    expect(res.ok).toBe(false);
+    expect(res.error).toContain('contentViews');
+  });
+
   test('validateEntity keeps only recognized courses', () => {
     const res = validateEntity('courses', {
       arabic: { locked: true, label: 'AR' },
@@ -198,6 +227,52 @@ describe('data router HTTP', () => {
     );
     expect(withAdmin.body.backup.data.admin.username).toBe('admin');
     expect(withAdmin.body.backup.counts.admin).toBe(1);
+  });
+
+  test('a full backup restores the content data it carries', async () => {
+    // The bug: the importer rebuilt visits as { totalVisits, loginHistory }
+    // and dropped contentViews/contentDurations/contentRatings/courseActivity,
+    // so a restore emptied the «المقررات والمحتوى» tab while the backup file
+    // still held the rows.
+    const store = seedStore();
+    ctx = await startApp(mount(store));
+
+    const exported = await requestWithHeaders(
+      ctx.baseUrl,
+      'GET',
+      '/api/admin/data/export',
+      undefined,
+      { authorization: ADMIN_TOKEN }
+    );
+    const backup = exported.body.backup;
+    backup.data.visits.contentViews = [
+      { contentType: 'number', contentId: '1', date: '2026-10-01', views: 4 },
+    ];
+    backup.data.visits.contentDurations = [
+      { contentType: 'number', contentId: '1', date: '2026-10-01', seconds: 90 },
+    ];
+    backup.data.visits.contentRatings = [
+      { contentType: 'number', contentId: '1', nationalNumber: '1', rating: 5 },
+    ];
+    backup.data.visits.courseActivity = [
+      { nationalNumber: '1', date: '2026-10-01', course: 'arabic', seconds: 60, logins: 1 },
+    ];
+
+    const restored = await requestWithHeaders(
+      ctx.baseUrl,
+      'POST',
+      '/api/admin/data/import',
+      { mode: 'replace', dryRun: false, data: backup.data },
+      { authorization: ADMIN_TOKEN }
+    );
+    expect(restored.status).toBe(200);
+
+    const written = await store.visits.read();
+    expect(written.totalVisits).toBe(5);
+    expect(written.contentViews).toHaveLength(1);
+    expect(written.contentDurations).toHaveLength(1);
+    expect(written.contentRatings).toHaveLength(1);
+    expect(written.courseActivity).toHaveLength(1);
   });
 
   test('POST import replaces users from an inline backup', async () => {
