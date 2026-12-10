@@ -346,6 +346,14 @@ const DualLine: React.FC<{ a: number[]; b: number[]; labels: string[] }> = ({ a,
    and this page cannot disagree about what a login is. These thin wrappers
    only adapt the shared results to the shapes this page renders. */
 
+/** Popup title for a content row: course + exercise, not the raw id. */
+function contentPopupTitle(key: string, items: ContentViewItem[]): string {
+  const item = items.find((row) => `${row.contentType}|${row.contentId}` === key);
+  if (!item) return key.split('|')[1] || '';
+  const course = CONTENT_COURSE_LABELS[contentCourse(item.contentType, item.contentId)];
+  return `${course} · ${contentExerciseWithItem(item.contentType, item.contentId)}`;
+}
+
 function toSchoolReports(
   evts: VisitsResponse['visits'],
   directory: DirectoryUser[]
@@ -1379,6 +1387,20 @@ const ReportsPage: React.FC = () => {
   const [openUsers, setOpenUsers] = useState<string | null>(null);
   const [userType, setUserType] = useState<ContentCourse>('arabic');
 
+  const closeContentPopup = useCallback(() => {
+    setOpenUsers(null);
+    setOpenRaters(null);
+  }, []);
+
+  useEffect(() => {
+    if (!openUsers && !openRaters) return undefined;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeContentPopup();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [openUsers, openRaters, closeContentPopup]);
+
   const viewContentViews = (
     <>
       <div className="grid">
@@ -1422,7 +1444,7 @@ const ReportsPage: React.FC = () => {
       <div className="card" style={{ marginTop: 12 }}>
         <h3>كل المحتوى — كم مرة زُرِع، وكم دقيقة، وبأي تقييم</h3>
         <Table
-          head={['المحتوى', 'النوع', 'مرّات الزيارة', 'عدد الأشخاص', 'الوقت', 'متوسط التقييم', 'من قيّم']}
+          head={['المحتوى', 'نشاط', 'مرّات الزيارة', 'عدد الأشخاص', 'الوقت', 'متوسط التقييم', 'من قيّم']}
           rows={contentViews.items.slice(0, 80).map((row) => {
             const key = `${row.contentType}|${row.contentId}`;
             return [
@@ -1439,7 +1461,7 @@ const ReportsPage: React.FC = () => {
                     setOpenRaters(null);
                   }}
                 >
-                  {openUsers === key ? 'إخفاء' : `${n(row.users.length)} — عرض`}
+                  {`${n(row.users.length)} — عرض`}
                 </button>
               ) : (
                 n(row.viewers)
@@ -1451,9 +1473,12 @@ const ReportsPage: React.FC = () => {
                   key={`btn-${key}`}
                   type="button"
                   className="btn"
-                  onClick={() => setOpenRaters(openRaters === key ? null : key)}
+                  onClick={() => {
+                    setOpenRaters(openRaters === key ? null : key);
+                    setOpenUsers(null);
+                  }}
                 >
-                  {openRaters === key ? 'إخفاء' : `عرض (${n(row.raters.length)})`}
+                  {`عرض (${n(row.raters.length)})`}
                 </button>
               ) : (
                 '—'
@@ -1469,59 +1494,95 @@ const ReportsPage: React.FC = () => {
       </div>
 
       {openRaters && (
-        <div className="card" style={{ marginTop: 12 }}>
-          <h3>
-            من قيّم:{' '}
-            {openRaters.split('|')[1].replace(/^en:/, '')}
-            {openRaters.split('|')[1].startsWith('en:') ? ' (EN)' : ''}
-          </h3>
-          <Table
-            head={['الاسم', 'الرقم الوطني', 'الهاتف', 'التقييم', 'التاريخ']}
-            rows={(contentViews.items.find(
-              (row) => `${row.contentType}|${row.contentId}` === openRaters
-            )?.raters || []).map((rater) => [
-              rater.name,
-              rater.nationalNumber || '—',
-              findByNumber(rater.nationalNumber)?.phone || '—',
-              `${rater.rating} / 5`,
-              formatArabicDateTime(rater.at),
-            ])}
-            empty="لا توجد تقييمات."
-          />
+        <div className="modal-backdrop" onClick={closeContentPopup} role="presentation">
+          <div
+            className="modal-card modal-card--mid"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="content-raters-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="modal-card__head">
+              <h3 id="content-raters-title">
+                من قيّم: {contentPopupTitle(openRaters, contentViews.items)}
+              </h3>
+              <button
+                type="button"
+                className="modal-close"
+                onClick={closeContentPopup}
+                aria-label="إغلاق"
+              >
+                ×
+              </button>
+            </div>
+            <div className="modal-card__body">
+              <Table
+                head={['الاسم', 'الرقم الوطني', 'الهاتف', 'التقييم', 'التاريخ']}
+                rows={(contentViews.items.find(
+                  (row) => `${row.contentType}|${row.contentId}` === openRaters
+                )?.raters || []).map((rater) => [
+                  rater.name,
+                  rater.nationalNumber || '—',
+                  findByNumber(rater.nationalNumber)?.phone || '—',
+                  `${rater.rating} / 5`,
+                  formatArabicDateTime(rater.at),
+                ])}
+                empty="لا توجد تقييمات."
+              />
+            </div>
+          </div>
         </div>
       )}
 
       {openUsers && (
-        <div className="card" style={{ marginTop: 12 }}>
-          <h3>
-            من دخل:{' '}
-            {openUsers.split('|')[1].replace(/^en:/, '')}
-            {openUsers.split('|')[1].startsWith('en:') ? ' (EN)' : ''}
-          </h3>
-          <Table
-            head={['الاسم', 'الرقم الوطني', 'الهاتف', 'المدرسة', 'المديرية', 'مرّات الزيارة', 'الوقت']}
-            rows={(contentViews.items.find(
-              (row) => `${row.contentType}|${row.contentId}` === openUsers
-            )?.users || []).map((user) => {
-              const profile = findByNumber(user.nationalNumber);
-              const isGuest = !user.nationalNumber || user.nationalNumber === 'anonymous';
-              return [
-                isGuest ? 'زائر غير مسجّل' : user.name || profile?.name || 'مستخدم',
-                isGuest ? '—' : user.nationalNumber || '—',
-                profile?.phone || '—',
-                profile?.school || '—',
-                profile?.directorate || '—',
-                n(user.views),
-                formatDuration(user.seconds),
-              ];
-            })}
-            empty="لا يوجد مستخدمون مسجّلون لهذا المحتوى."
-          />
-          <p className="note">
-            الوقت يُجمَع من نبضة كل 30 ثانية أثناء بقاء الصفحة مفتوحة، ويُحتسب لكل مستخدم على حدة.
-            المرّات بلا هوية تظهر كسطر «زائر غير مسجّل»، وعدد «الأشخاص» في الجدول يعدّ
-            الأشخاص المعروفين فقط.
-          </p>
+        <div className="modal-backdrop" onClick={closeContentPopup} role="presentation">
+          <div
+            className="modal-card modal-card--wide"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="content-users-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="modal-card__head">
+              <h3 id="content-users-title">
+                من دخل: {contentPopupTitle(openUsers, contentViews.items)}
+              </h3>
+              <button
+                type="button"
+                className="modal-close"
+                onClick={closeContentPopup}
+                aria-label="إغلاق"
+              >
+                ×
+              </button>
+            </div>
+            <div className="modal-card__body">
+              <Table
+                head={['الاسم', 'الرقم الوطني', 'الهاتف', 'المدرسة', 'المديرية', 'مرّات الزيارة', 'الوقت']}
+                rows={(contentViews.items.find(
+                  (row) => `${row.contentType}|${row.contentId}` === openUsers
+                )?.users || []).map((user) => {
+                  const profile = findByNumber(user.nationalNumber);
+                  const isGuest = !user.nationalNumber || user.nationalNumber === 'anonymous';
+                  return [
+                    isGuest ? 'زائر غير مسجّل' : user.name || profile?.name || 'مستخدم',
+                    isGuest ? '—' : user.nationalNumber || '—',
+                    profile?.phone || '—',
+                    profile?.school || '—',
+                    profile?.directorate || '—',
+                    n(user.views),
+                    formatDuration(user.seconds),
+                  ];
+                })}
+                empty="لا يوجد مستخدمون مسجّلون لهذا المحتوى."
+              />
+              <p className="note">
+                الوقت يُجمَع من نبضة كل 30 ثانية أثناء بقاء الصفحة مفتوحة، ويُحتسب لكل مستخدم على حدة.
+                المرّات بلا هوية تظهر كسطر «زائر غير مسجّل»، وعدد «الأشخاص» في الجدول يعدّ
+                الأشخاص المعروفين فقط.
+              </p>
+            </div>
+          </div>
         </div>
       )}
 

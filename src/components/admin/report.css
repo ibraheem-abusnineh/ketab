@@ -35,6 +35,9 @@
 .rt .k{border-top:4px solid var(--y)}
 .rt .k b{font-size:26px;color:var(--m);display:block}
 .rt .k span{color:var(--s);font-size:13px}
+.rt .modal-card{font:inherit}
+.rt .modal-card--mid{width:min(760px,100%)}
+.rt .modal-card--wide{width:min(1040px,100%)}
 .rt .row{display:grid;grid-template-columns:110px 1fr 60px;gap:8px;align-items:center;margin:7px 0;font-size:13px}
 .rt .tr{background:var(--b);height:12px;border-radius:6px;overflow:hidden}
 .rt .tr div{height:100%;border-radius:6px;background:var(--m)}
