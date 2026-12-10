@@ -30,7 +30,9 @@ backup_*
 !/server/uploads/.gitkeep
 /server/data/visits.json
 /server/data/notifications.json
+/server/data/users.json
 /server/data/seeds/
+/public/auth/passcode.csv
 
 # graphify output
 graphify-out/

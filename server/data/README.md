@@ -1,7 +1,12 @@
 # Data seed files
 
 This directory holds JSON files that the running server reads/writes. They are
-gitignored except for the `seeds/` subdirectory, which is also gitignored.
+gitignored; the `seeds/` subdirectory is gitignored too.
+
+`users.json` (real accounts) and `public/auth/passcode.csv` are deliberately
+excluded from git. They hold personal data and a shared secret, so they stay on
+the machine that owns them. The server boot tolerates both being absent — it
+seeds an empty roster and starts normally.
 
 ## Why?
 
@@ -20,7 +25,7 @@ script before pushing and the import script after re-cloning.
 
 ## Files
 
-- `users.json` — user accounts (nationalNumber, name, role, etc.)
+- `users.json` — user accounts (nationalNumber, name, role, etc.) — **not tracked**
 - `visits.json` — anonymous page-view events
 - `notifications.json` — admin inbox
 - `admin.json` — admin credentials
