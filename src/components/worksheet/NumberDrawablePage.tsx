@@ -8,7 +8,7 @@ interface NumberDrawablePageProps {
   onComplete?: (complete: boolean) => void;
 }
 
-const PALETTE = ['#84333c', '#e8697a', '#28a745', '#667eea', '#f0a500'];
+const PALETTE = ['#84333c', '#e8697a', '#28a745', '#a45a64', '#f0a500'];
 
 /**
  * Freehand canvas over a worksheet PNG. Used by `write`, `trace`,

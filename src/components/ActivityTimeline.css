@@ -69,8 +69,8 @@
 
 .expand-timeline-btn:hover {
   background: var(--color-bg-secondary, #f8f9fa);
-  border-color: var(--color-secondary, #667eea);
-  color: var(--color-secondary, #667eea);
+  border-color: var(--color-primary, #84333c);
+  color: var(--color-primary, #84333c);
 }
 
 .timeline-icon {
@@ -120,7 +120,7 @@
 }
 
 .bar-fill {
-  background: linear-gradient(135deg, var(--color-secondary, #667eea) 0%, #764ba2 100%);
+  background: linear-gradient(135deg, var(--color-primary, #84333c) 0%, #a45a64 100%);
   width: 100%;
   min-height: 4px;
   border-radius: 2px 2px 0 0;
@@ -129,7 +129,7 @@
 
 .hour-bar:hover .bar-fill,
 .day-bar:hover .bar-fill {
-  background: linear-gradient(135deg, #5a6fd8 0%, #6a4190 100%);
+  background: linear-gradient(135deg, #a45a64 0%, #6d2a31 100%);
 }
 
 .hour-label,
@@ -144,7 +144,7 @@
 .hour-count,
 .day-count {
   font-size: 10px;
-  color: var(--color-secondary, #667eea);
+  color: var(--color-primary, #84333c);
   font-weight: 600;
   margin-top: 2px;
 }
@@ -172,7 +172,7 @@
   width: 30px;
   height: 30px;
   border: 3px solid #f3f3f3;
-  border-top: 3px solid var(--color-secondary, #667eea);
+  border-top: 3px solid var(--color-primary, #84333c);
   border-radius: 50%;
   animation: spin 1s linear infinite;
   margin-bottom: var(--spacing-md, 15px);

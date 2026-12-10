@@ -237,17 +237,17 @@
 }
 
 .role-parent {
-  background: #e3f2fd;
+  background: #f7e9eb;
   color: #1976d2;
 }
 
 .role-teacher {
-  background: #f3e5f5;
+  background: #f7e9eb;
   color: #7b1fa2;
 }
 
 .role-qra-employ {
-  background: #fff3e0;
+  background: #f7e9eb;
   color: #e65100;
 }
 
@@ -265,7 +265,7 @@
   align-items: center;
   gap: 8px;
   padding: 20px;
-  background: linear-gradient(135deg, #667eea 0%, #a45a64 100%);
+  background: linear-gradient(135deg, #84333c 0%, #a45a64 100%);
   border-radius: 8px;
   color: white;
 }
