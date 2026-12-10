@@ -61,7 +61,7 @@ interface DirectoryUser {
 }
 
 type Role = 'ex' | 'ad';
-type TabId = 'ov' | 'fd' | 'dir' | 'co' | 'cv' | 'fb' | 'us' | 'lg' | 'dq' | 'ch' | 'rc';
+type TabId = 'ov' | 'fd' | 'dir' | 'cv' | 'fb' | 'us' | 'lg' | 'dq' | 'ch' | 'rc';
 
 const MAROON = '#8B2F3C';
 
@@ -69,8 +69,7 @@ const TAB_LABELS: Record<TabId, string> = {
   ov: 'نظرة عامة',
   fd: 'المدارس',
   dir: 'المديريات',
-  co: 'المقررات',
-  cv: 'المحتوى والتقييمات',
+  cv: 'المقررات والمحتوى',
   fb: 'الملاحظات والاستفسارات',
   us: 'المستخدمون',
   lg: 'سجل الدخول',
@@ -80,7 +79,7 @@ const TAB_LABELS: Record<TabId, string> = {
 };
 
 const TABS: Record<Role, TabId[]> = {
-  ex: ['ov', 'fd', 'dir', 'co', 'cv', 'fb'],
+  ex: ['ov', 'fd', 'dir', 'cv', 'fb'],
   ad: ['us', 'lg', 'dq', 'ch', 'rc'],
 };
 
@@ -1228,10 +1227,11 @@ const ReportsPage: React.FC = () => {
     </>
   );
 
-  const viewCourses = (
+  /** Course-level section of the merged «المقررات والمحتوى» tab. */
+  const viewCoursesSection = (
     <>
       <div className="grid">
-        <Kpi label="مجموع وقت التصفح" value={formatDuration(totalCourseSeconds)} />
+        <Kpi label="وقت المقررات" value={formatDuration(totalCourseSeconds)} />
         <Kpi label="مرّات فتح المقررات" value={n(totalCourseLogins)} />
         <Kpi label="أشخاص استخدموا المقررات" value={n(courseUsers)} />
         <Kpi
@@ -1285,24 +1285,6 @@ const ReportsPage: React.FC = () => {
         </div>
       </div>
 
-      <div className="card" style={{ marginTop: 12 }}>
-        <h3>كم دقيقة قضى كل شخص؟ (حسب المقرر)</h3>
-        <Table
-          head={['المستخدم', 'المدرسة', 'المقرر', 'مرّات الدخول', 'الوقت', 'آخر دخول']}
-          rows={courseRows.slice(0, 60).map((row) => [
-            row.name || row.nationalNumber,
-            row.school || '—',
-            COURSE_LABELS[row.course] || row.course,
-            n(row.logins),
-            formatDuration(row.seconds),
-            formatArabicDateTime(row.lastSeenAt),
-          ])}
-          empty="لا توجد بيانات مقررات في هذه الفترة بعد."
-        />
-        {courseRows.length > 60 && (
-          <p className="note">عرض أول 60 صفًا من {n(courseRows.length)}.</p>
-        )}
-      </div>
     </>
   );
 
@@ -1409,7 +1391,7 @@ const ReportsPage: React.FC = () => {
           value={n(contentViews.types.reduce((sum, row) => sum + row.views, 0))}
         />
         <Kpi
-          label="مجموع وقت التصفح"
+          label="وقت المحتوى"
           value={formatDuration(contentViews.items.reduce((sum, row) => sum + row.seconds, 0))}
         />
         <Kpi label="محتوى زاروه المستخدمون" value={n(contentViews.items.length)} />
@@ -1670,6 +1652,16 @@ const ReportsPage: React.FC = () => {
     </>
   );
 
+  /** One tab, two sections: course totals first, then the content inside them. */
+  const viewCoursesContent = (
+    <>
+      <h2 className="section-band">المقررات</h2>
+      {viewCoursesSection}
+      <h2 className="section-band">المحتوى والتقييمات</h2>
+      {viewContentViews}
+    </>
+  );
+
   const viewFeedback = (
     <>
       <div className="grid">
@@ -1922,8 +1914,7 @@ const ReportsPage: React.FC = () => {
     ov: viewOverview,
     fd: viewSchools,
     dir: viewDirectorates,
-    co: viewCourses,
-    cv: viewContentViews,
+    cv: viewCoursesContent,
     fb: viewFeedback,
     us: viewUsers,
     lg: viewLogins,

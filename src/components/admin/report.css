@@ -35,6 +35,8 @@
 .rt .k{border-top:4px solid var(--y)}
 .rt .k b{font-size:26px;color:var(--m);display:block}
 .rt .k span{color:var(--s);font-size:13px}
+.rt .section-band{margin:24px 0 10px;font-size:18px;color:var(--m);border-bottom:2px solid var(--y);padding-bottom:6px}
+.rt .section-band:first-child{margin-top:0}
 .rt .modal-card{font:inherit}
 .rt .modal-card--mid{width:min(760px,100%)}
 .rt .modal-card--wide{width:min(1040px,100%)}
