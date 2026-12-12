@@ -40,6 +40,10 @@ _Avoid_: request (only one type is a request), alert (UI term, not in the data)
 A per-course (`arabic`, `english`) boolean. When true, the course is hidden from non-admin visitors. Stored in `courses.json` (local-only, never remote-synced).
 _Avoid_: course state (state is a UI concept; lock is the persisted boolean), feature flag (broader concept, not what is stored)
 
+**CourseActivity**:
+The per (learner, day, course) aggregate of seconds and logins in `visits.json`. The course is the section being *browsed*, derived from the URL (`courseForPath`: /numbers → math, /awareness → awareness, /worksheet/<number> → math, /worksheet/<A-Z> → english, /letters keeps the arabic/english language choice), never from the stored language preference alone.
+_Avoid_: current course (that is the letters language choice, not what the learner is using), course visit (a page view, not a session)
+
 ## Persistence
 
 **DualWrite**:
