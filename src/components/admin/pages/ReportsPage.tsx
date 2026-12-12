@@ -760,7 +760,13 @@ const ReportsPage: React.FC = () => {
     directory.forEach((user) => {
       const row = ensure(dirOfUser(user));
       row.accounts += 1;
-      if (user.school) row.schools.add(user.school.trim());
+      // Count schools by the same identity the rest of the page uses:
+      // a normalised name, never the raw string. Otherwise «الأمل للصم» and
+      // «مدرسة الأمل للصم» are two schools here and one everywhere else, and
+      // the guests' «زيارة عامة» becomes a school in its own «غير محدد» row.
+      const school = (user.school || '').trim();
+      if (!school || GUEST_SCHOOL_NAMES.includes(school)) return;
+      row.schools.add(normalizeSchoolName(school));
     });
     users.forEach((user) => {
       const name = dirByNumber.get(user.nationalNumber) || dirForSchool(user.school) || 'غير محدد';
@@ -1140,7 +1146,7 @@ const ReportsPage: React.FC = () => {
         />
         <Kpi
           label="مدارس مسجّلة"
-          value={n(directorateRows.reduce((sum, row) => sum + row.schoolsCount, 0))}
+          value={n(registeredSchools)}
         />
         <Kpi label="حسابات مفلترة" value={n(directory.length)} />
         <Kpi label="مرّات الدخول" value={n(totalLogins)} />
