@@ -150,9 +150,10 @@ function findOrCreateCourseRecord(visitsData, partial) {
 }
 
 /**
- * Record course usage: `logins` (one per login on that course) and
- * `seconds` (heartbeat time). Returns the record, or null when the
- * input is invalid.
+ * Record course usage: `logins` (one per course open — the learner's first
+ * heartbeat in the section) and `seconds` (heartbeat time). The field keeps
+ * its historical name; sign-ins are no longer credited to a course.
+ * Returns the record, or null when the input is invalid.
  */
 function incrementCourseActivity(visitsData, partial) {
   const { nationalNumber, name, school, date, course, seconds, logins, at } = partial || {};

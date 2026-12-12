@@ -154,6 +154,27 @@ describe('auth router', () => {
       expect(record.pageViews).toBe(0);
       expect(record.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     });
+    test('does not credit the sign-in to a course', async () => {
+      const store = makeStubStore({
+        users: [{
+          nationalNumber: 'X1',
+          name: 'Ahmed',
+          role: 'parent',
+          school: 'Alpha',
+        }],
+      });
+      ctx = await startApp(mountOpen(store));
+      const res = await request(ctx.baseUrl, 'POST', '/api/login', {
+        nationalNumber: 'X1',
+        course: 'arabic',
+      });
+      expect(res.status).toBe(200);
+      const visits = await store.visits.read();
+      // Course opens come from the learner entering a section, not from the
+      // language that happened to be selected at sign-in.
+      expect(visits.courseActivity || []).toEqual([]);
+    });
+
     test('returns 400 when nationalNumber is missing', async () => {
       const store = makeStubStore();
       ctx = await startApp(mountOpen(store));

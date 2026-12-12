@@ -16,14 +16,15 @@ import { CONTENT_COURSE_LABELS, ContentCourse } from './contentLabels';
 export interface CourseUsageRow {
   nationalNumber: string;
   course: string;
-  logins: number;
+  /** Course entries: the learner's first heartbeat in the section. */
+  opens: number;
   seconds: number;
 }
 
 /** One row of «كم مرة فُتح كل مقرر؟». */
 export interface CourseUsageTotal {
   course: string;
-  logins: number;
+  opens: number;
   seconds: number;
   users: number;
 }
@@ -32,16 +33,16 @@ export interface CourseUsageTotal {
 export const COURSE_ORDER: ContentCourse[] = ['arabic', 'english', 'math', 'awareness'];
 
 export function buildCourseTotals(rows: CourseUsageRow[]): CourseUsageTotal[] {
-  const totals = new Map<string, { logins: number; seconds: number; users: Set<string> }>();
+  const totals = new Map<string, { opens: number; seconds: number; users: Set<string> }>();
 
   COURSE_ORDER.forEach((course) => {
-    totals.set(course, { logins: 0, seconds: 0, users: new Set<string>() });
+    totals.set(course, { opens: 0, seconds: 0, users: new Set<string>() });
   });
 
   rows.forEach((row) => {
     const entry =
-      totals.get(row.course) || { logins: 0, seconds: 0, users: new Set<string>() };
-    entry.logins += Number(row.logins) || 0;
+      totals.get(row.course) || { opens: 0, seconds: 0, users: new Set<string>() };
+    entry.opens += Number(row.opens) || 0;
     entry.seconds += Number(row.seconds) || 0;
     if (row.nationalNumber) entry.users.add(row.nationalNumber);
     totals.set(row.course, entry);
@@ -50,11 +51,11 @@ export function buildCourseTotals(rows: CourseUsageRow[]): CourseUsageTotal[] {
   return Array.from(totals.entries())
     .map(([course, entry]) => ({
       course,
-      logins: entry.logins,
+      opens: entry.opens,
       seconds: entry.seconds,
       users: entry.users.size,
     }))
-    .sort((a, b) => b.seconds - a.seconds || b.logins - a.logins);
+    .sort((a, b) => b.seconds - a.seconds || b.opens - a.opens);
 }
 
 /** The Arabic label for a course, from the one shared admin vocabulary. */

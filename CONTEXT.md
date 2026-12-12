@@ -41,7 +41,7 @@ A per-course (`arabic`, `english`) boolean. When true, the course is hidden from
 _Avoid_: course state (state is a UI concept; lock is the persisted boolean), feature flag (broader concept, not what is stored)
 
 **CourseActivity**:
-The per (learner, day, course) aggregate of seconds and logins in `visits.json`. The course is the section being *browsed*, derived from the URL (`courseForPath`: /numbers → math, /awareness → awareness, /worksheet/<number> → math, /worksheet/<A-Z> → english, /letters keeps the arabic/english language choice), never from the stored language preference alone.
+The per (learner, day, course) aggregate of seconds and opens in `visits.json`. The course is the section being *browsed*, derived from the URL (`courseForPath`: /numbers → math, /awareness → awareness, /worksheet/<number> → math, /worksheet/<A-Z> → english, /letters keeps the arabic/english language choice), never from the stored language preference alone. Pages that are not a course record nothing. An *open* is the first heartbeat in a section during a visit; the stored counter is still called `logins` for historical rows, but sign-ins are no longer credited to a course.
 _Avoid_: current course (that is the letters language choice, not what the learner is using), course visit (a page view, not a session)
 
 ## Persistence

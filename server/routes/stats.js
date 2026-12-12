@@ -275,8 +275,10 @@ function createStatsRouter(store) {
   /**
    * GET /api/stats/course-activity
    * Aggregates the per-(user, day, course) courseActivity records:
-   *   courses: [{ course, logins, seconds, users }]
-   *   rows:    [{ nationalNumber, name, school, course, logins, seconds, lastSeenAt }]
+   *   courses: [{ course, opens, seconds, users }]
+   *   rows:    [{ nationalNumber, name, school, course, opens, seconds, lastSeenAt }]
+   * `opens` is the stored `logins` counter: a course entry (first heartbeat in
+   * the section). Sign-ins are no longer credited to a course.
    * Optional ?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD.
    */
   router.get('/api/stats/course-activity', requireAdmin, async (req, res) => {
@@ -296,11 +298,11 @@ function createStatsRouter(store) {
 
         const course = byCourse.get(record.course) || {
           course: record.course,
-          logins: 0,
+          opens: 0,
           seconds: 0,
           users: new Set(),
         };
-        course.logins += Number(record.logins) || 0;
+        course.opens += Number(record.logins) || 0;
         course.seconds += Number(record.seconds) || 0;
         course.users.add(record.nationalNumber);
         byCourse.set(record.course, course);
@@ -311,11 +313,11 @@ function createStatsRouter(store) {
           name: record.name || '',
           school: record.school || '',
           course: record.course,
-          logins: 0,
+          opens: 0,
           seconds: 0,
           lastSeenAt: null,
         };
-        row.logins += Number(record.logins) || 0;
+        row.opens += Number(record.logins) || 0;
         row.seconds += Number(record.seconds) || 0;
         if (record.lastSeenAt && (!row.lastSeenAt || record.lastSeenAt > row.lastSeenAt)) {
           row.lastSeenAt = record.lastSeenAt;
@@ -332,7 +334,7 @@ function createStatsRouter(store) {
             .map((course) => ({ ...course, users: course.users.size }))
             .sort((a, b) => b.seconds - a.seconds),
           rows: Array.from(byUserCourse.values()).sort(
-            (a, b) => b.seconds - a.seconds || b.logins - a.logins
+            (a, b) => b.seconds - a.seconds || b.opens - a.opens
           ),
         },
       });

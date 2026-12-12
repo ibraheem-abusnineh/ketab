@@ -10,7 +10,9 @@ export const getCourseState = (): CourseType => {
 };
 
 /**
- * The course a learner is actually browsing, derived from the URL.
+ * The course section a learner is actually browsing, derived from the URL.
+ * `null` means the page is not a course at all (cover, profile, contributors,
+ * admin), where no course time or course open should be recorded.
  *
  * `currentCourse` is the *language* choice: it only changes on the letters
  * page (arabic/english) or when a locked course forces a fallback. Numbers and
@@ -25,9 +27,9 @@ export const getCourseState = (): CourseType => {
  *   /worksheet/<number>   → math    (numbers 0–10)
  *   /worksheet/<A-Z>      → english
  *   /worksheet/<anything> → arabic
- *   anything else         → keep the current language course
+ *   anything else         → null (not a course section)
  */
-export function courseForPath(pathname: string, current: CourseType): CourseType {
+export function courseForPath(pathname: string, current: CourseType): CourseType | null {
   const segments = String(pathname || '')
     .replace(/[?#].*$/, '')
     .replace(/\/+$/, '')
@@ -54,7 +56,7 @@ export function courseForPath(pathname: string, current: CourseType): CourseType
     return 'arabic';
   }
 
-  return current === 'english' ? 'english' : 'arabic';
+  return null;
 }
 
 // Set the course in localStorage

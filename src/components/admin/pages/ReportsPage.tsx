@@ -414,7 +414,7 @@ interface CourseRow {
   name: string;
   school: string;
   course: string;
-  logins: number;
+  opens: number;
   seconds: number;
   lastSeenAt: string | null;
 }
@@ -710,7 +710,7 @@ const ReportsPage: React.FC = () => {
   const courseCourseRows = useMemo(() => buildCourseTotals(courseRows), [courseRows]);
 
   const totalCourseSeconds = courseCourseRows.reduce((sum, row) => sum + row.seconds, 0);
-  const totalCourseLogins = courseCourseRows.reduce((sum, row) => sum + row.logins, 0);
+  const totalCourseOpens = courseCourseRows.reduce((sum, row) => sum + row.opens, 0);
   const courseUsers = new Set(courseRows.map((row) => row.nationalNumber)).size;
 
   /** Per-directorate rollup (includes directorates with no activity). */
@@ -1207,7 +1207,7 @@ const ReportsPage: React.FC = () => {
     <>
       <div className="grid">
         <Kpi label="وقت المقررات" value={formatDuration(totalCourseSeconds)} />
-        <Kpi label="مرّات فتح المقررات" value={n(totalCourseLogins)} />
+        <Kpi label="مرّات فتح المقررات" value={n(totalCourseOpens)} />
         <Kpi label="أشخاص استخدموا المقررات" value={n(courseUsers)} />
         <Kpi
           label="متوسط الوقت لكل شخص"
@@ -1218,12 +1218,12 @@ const ReportsPage: React.FC = () => {
       <div className="card" style={{ marginTop: 12 }}>
         <h3>كم مرة فُتح كل مقرر؟</h3>
         <Table
-          head={['المقرر', 'مرّات الدخول', 'عدد الأشخاص', 'مجموع الوقت', 'متوسط الوقت لكل شخص']}
+          head={['المقرر', 'مرّات الفتح', 'عدد الأشخاص', 'مجموع الوقت', 'متوسط الوقت لكل شخص']}
           rows={[...courseCourseRows]
             .sort((a, b) => b.seconds - a.seconds)
             .map((row) => [
               courseLabel(row.course),
-              n(row.logins),
+              n(row.opens),
               n(row.users),
               formatDuration(row.seconds),
               formatDuration(row.users > 0 ? row.seconds / row.users : 0),
@@ -1232,7 +1232,7 @@ const ReportsPage: React.FC = () => {
         />
         <p className="note">
           الوقت يُجمع من نبضة كل 30 ثانية أثناء استخدام المنصّة، ويُنسَب إلى المقرر المفتوح في تلك
-          اللحظة. الدخولات تُسجّل عند تسجيل الدخول بالمقرر الحالي.
+          اللحظة. و«مرّات الفتح» تُحتسب عند دخول المقرر أول مرة في كل زيارة، لا عند تسجيل الدخول.
         </p>
       </div>
 
@@ -1249,13 +1249,13 @@ const ReportsPage: React.FC = () => {
           />
         </div>
         <div className="card">
-          <h3>مرّات الدخول حسب المقرر</h3>
+          <h3>مرّات فتح المقرر</h3>
           <Bars
             rows={courseCourseRows.map((row) => [
               courseLabel(row.course),
-              row.logins,
+              row.opens,
             ])}
-            max={Math.max(...courseCourseRows.map((row) => row.logins), 1)}
+            max={Math.max(...courseCourseRows.map((row) => row.opens), 1)}
           />
         </div>
       </div>

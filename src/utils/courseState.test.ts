@@ -1,7 +1,7 @@
 import { CourseType, courseForPath } from './courseState';
 
 describe('courseForPath', () => {
-  const cases: Array<[path: string, current: CourseType, expected: CourseType]> = [
+  const cases: Array<[path: string, current: CourseType, expected: CourseType | null]> = [
     // Sections reached by their own route.
     ['/numbers', 'arabic', 'math'],
     ['/numbers/', 'arabic', 'math'],
@@ -20,11 +20,12 @@ describe('courseForPath', () => {
     ['/worksheet/G', 'arabic', 'english'],
     ['/worksheet/%D8%A8', 'arabic', 'arabic'],
     ['/worksheet/ب', 'arabic', 'arabic'],
-    // Everything else keeps the learner's language course.
-    ['/', 'arabic', 'arabic'],
-    ['/', 'english', 'english'],
-    ['/profile', 'english', 'english'],
-    ['/contributors', 'math', 'arabic'],
+    // Pages that are not a course at all: no course time, no course open.
+    ['/', 'arabic', null],
+    ['/profile', 'english', null],
+    ['/contributors', 'math', null],
+    ['/admin/dashboard', 'arabic', null],
+    ['/dev', 'arabic', null],
   ];
 
   it.each(cases)('%s while current=%s reports %s', (path, current, expected) => {

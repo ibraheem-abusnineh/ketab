@@ -87,15 +87,22 @@ function createTrackingRouter(store) {
 
 
   // POST /api/track-course — course time/usage heartbeat (public).
-  // Body: { nationalNumber, name, school, course, seconds, logins? }
+  // Body: { nationalNumber, name, school, course, seconds, open? }
+  //
+  // `open: true` means this heartbeat is the first one in the section, i.e.
+  // the learner just entered the course. It increments the row's `logins`
+  // counter, which is therefore "times the course was opened" (the field
+  // keeps its historical name; sign-ins are no longer credited to a course).
   router.post('/api/track-course', async (req, res, next) => {
     try {
       const body = req.body || {};
       const course = String(body.course || '').toLowerCase();
       const seconds = Math.max(0, Math.min(120, Number(body.seconds) || 0));
-      const logins = Math.max(0, Math.min(1, Number(body.logins) || 0));
+      const legacyLogins = Math.max(0, Math.min(1, Number(body.logins) || 0));
+      const opened = body.open === true ? 1 : 0;
+      const opens = Math.min(1, legacyLogins + opened);
 
-      if (!body.nationalNumber || !COURSE_IDS.includes(course) || (seconds <= 0 && logins <= 0)) {
+      if (!body.nationalNumber || !COURSE_IDS.includes(course) || (seconds <= 0 && opens <= 0)) {
         return res.status(400).json({ success: false, error: 'Invalid course activity payload' });
       }
 
@@ -109,7 +116,7 @@ function createTrackingRouter(store) {
             date: asiaAmmanDate(now),
             course,
             seconds,
-            logins,
+            logins: opens,
             at: now.toISOString(),
           }),
         strictFromQuery(req)

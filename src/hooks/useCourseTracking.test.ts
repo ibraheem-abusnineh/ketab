@@ -8,6 +8,12 @@ jest.mock('../utils/api', () => ({
 
 const { apiFetch } = jest.requireMock('../utils/api') as { apiFetch: jest.Mock };
 
+interface Sent {
+  course: string;
+  seconds: number;
+  open: boolean;
+}
+
 function signIn() {
   localStorage.setItem(
     AUTH_STORAGE_KEY,
@@ -18,11 +24,11 @@ function signIn() {
   );
 }
 
-/** The course each heartbeat reported, in order. */
-function sentCourses(): string[] {
+/** Every heartbeat that was sent, in order. */
+function sent(): Sent[] {
   return apiFetch.mock.calls
     .filter(([url]) => url === '/api/track-course')
-    .map(([, init]) => JSON.parse(init.body).course);
+    .map(([, init]) => JSON.parse(init.body));
 }
 
 function tick(milliseconds = 30000) {
@@ -53,7 +59,7 @@ describe('useCourseTracking', () => {
 
     tick();
 
-    expect(sentCourses()).toEqual(['math']);
+    expect(sent()).toEqual([{ nationalNumber: '9781048130', name: 'زياد', school: 'ماركا', course: 'math', seconds: 30, open: true }]);
     unmount();
   });
 
@@ -63,7 +69,7 @@ describe('useCourseTracking', () => {
 
     tick();
 
-    expect(sentCourses()).toEqual(['awareness']);
+    expect(sent()[0].course).toBe('awareness');
     unmount();
   });
 
@@ -73,7 +79,7 @@ describe('useCourseTracking', () => {
 
     tick();
 
-    expect(sentCourses()).toEqual(['math']);
+    expect(sent()[0].course).toBe('math');
     unmount();
   });
 
@@ -84,11 +90,64 @@ describe('useCourseTracking', () => {
 
     tick();
 
-    expect(sentCourses()).toEqual(['english']);
+    expect(sent()[0].course).toBe('english');
+    unmount();
+  });
+
+  it('sends nothing on a page that is not a course', () => {
+    window.history.pushState({}, '', '/profile');
+    const { unmount } = renderHook(() => useCourseTracking());
+
+    tick();
+    tick();
+
+    expect(sent()).toEqual([]);
+    unmount();
+  });
+
+  it('counts one open per section entry, not one per heartbeat', () => {
+    window.history.pushState({}, '', '/numbers');
+    const { unmount } = renderHook(() => useCourseTracking());
+
+    tick();
+    tick();
+    tick();
+
+    expect(sent().map((payload) => payload.open)).toEqual([true, false, false]);
+    unmount();
+  });
+
+  it('does not count a new open while moving inside the same section', () => {
+    window.history.pushState({}, '', '/numbers');
+    const { unmount } = renderHook(() => useCourseTracking());
+
+    tick();
+    window.history.pushState({}, '', '/worksheet/3');
+    tick();
+
+    expect(sent().map((payload) => [payload.course, payload.open])).toEqual([
+      ['math', true],
+      ['math', false],
+    ]);
+    unmount();
+  });
+
+  it('counts a new open after leaving the course and coming back', () => {
+    window.history.pushState({}, '', '/numbers');
+    const { unmount } = renderHook(() => useCourseTracking());
+
+    tick();
+    window.history.pushState({}, '', '/profile');
+    tick();
+    window.history.pushState({}, '', '/numbers');
+    tick();
+
+    expect(sent().map((payload) => payload.open)).toEqual([true, true]);
     unmount();
   });
 
   it('follows the learner when they move between sections', () => {
+    window.history.pushState({}, '', '/letters');
     const { unmount } = renderHook(() => useCourseTracking());
 
     tick();
@@ -97,7 +156,8 @@ describe('useCourseTracking', () => {
     window.history.pushState({}, '', '/awareness');
     tick();
 
-    expect(sentCourses()).toEqual(['arabic', 'math', 'awareness']);
+    expect(sent().map((payload) => payload.course)).toEqual(['arabic', 'math', 'awareness']);
+    expect(sent().map((payload) => payload.open)).toEqual([true, true, true]);
     unmount();
   });
 
@@ -107,8 +167,7 @@ describe('useCourseTracking', () => {
 
     tick(30000);
 
-    const [, init] = apiFetch.mock.calls.find(([url]) => url === '/api/track-course')!;
-    expect(JSON.parse(init.body)).toMatchObject({ course: 'math', seconds: 30 });
+    expect(sent()[0]).toMatchObject({ course: 'math', seconds: 30 });
     unmount();
   });
 });
