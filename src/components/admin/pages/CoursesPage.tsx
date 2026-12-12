@@ -65,7 +65,6 @@ const CoursesPage: React.FC = () => {
     <div>
       <PageHeader
         title="توفّر المقررات"
-        description="افتح المقرر ليتيح للمتعلمين رؤيته. الإغلاق يخفيه عن الجميع فورًا."
         actions={
           <button type="button" className="btn" onClick={refresh} disabled={loading}>
             <Icon name="refresh" size={14} />
