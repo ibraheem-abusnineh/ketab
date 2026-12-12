@@ -29,6 +29,7 @@ import {
   contentCourse,
   contentExerciseWithItem,
 } from '../contentLabels';
+import { buildCourseTotals, courseLabel } from '../courseUsage';
 
 /* ------------------------------------------------------------------ */
 /* types + helpers                                                     */
@@ -376,13 +377,6 @@ function toDailyPoints(evts: VisitsResponse['visits']): DailyPoint[] {
   return aggregateDaily(evts);
 }
 
-interface CourseStat {
-  course: string;
-  logins: number;
-  seconds: number;
-  users: number;
-}
-
 interface ContentViewRater {
   name: string;
   nationalNumber: string;
@@ -425,13 +419,6 @@ interface CourseRow {
   lastSeenAt: string | null;
 }
 
-const COURSE_LABELS: Record<string, string> = {
-  arabic: 'اللغة العربية',
-  english: 'اللغة الإنجليزية',
-  math: 'الرياضيات',
-  awareness: 'التوعية',
-};
-
 function formatDuration(seconds: number): string {
   const total = Math.max(0, Math.round(Number(seconds) || 0));
   if (total === 0) return '0';
@@ -457,10 +444,7 @@ const ReportsPage: React.FC = () => {
   const [fullRoster, setFullRoster] = useState<DirectoryUser[]>([]);
   const [rawDaily, setDaily] = useState<DailyPoint[]>([]);
   const [rawEvents, setEvents] = useState<VisitsResponse['visits']>([]);
-  const [courseStats, setCourseStats] = useState<{ courses: CourseStat[]; rows: CourseRow[] }>({
-    courses: [],
-    rows: [],
-  });
+  const [courseStats, setCourseStats] = useState<{ rows: CourseRow[] }>({ rows: [] });
   const [contentViews, setContentViews] = useState<{ items: ContentViewItem[]; types: ContentViewType[] }>({
     items: [],
     types: [],
@@ -498,9 +482,7 @@ const ReportsPage: React.FC = () => {
         getJson<UsersResponse>('/api/users'),
         getJson<VisitsResponse>(`/api/stats/visits${query}`),
         getJson<{ notifications: typeof notifications }>('/api/admin/notifications'),
-        getJson<{ data: { courses: CourseStat[]; rows: CourseRow[] } }>(
-          `/api/stats/course-activity${query}`
-        ),
+        getJson<{ data: { rows: CourseRow[] } }>(`/api/stats/course-activity${query}`),
         getJson<{ data: { items: ContentViewItem[]; types: ContentViewType[] } }>(
           `/api/stats/content-views${query}`
         ),
@@ -517,7 +499,7 @@ const ReportsPage: React.FC = () => {
       setFullRoster(usersData.users || []);
       setDirectory((usersData.users || []).filter((user: DirectoryUser) => !isAdminUser(user)));
       setNotifications(notificationsData.notifications || []);
-      setCourseStats(courseData.data || { courses: [], rows: [] });
+      setCourseStats({ rows: courseData.data?.rows || [] });
       setContentViews(viewsData.data || { items: [], types: [] });
       setError('');
     } catch (err: any) {
@@ -725,20 +707,7 @@ const ReportsPage: React.FC = () => {
     [courseStats.rows, roleNumbers]
   );
 
-  const courseCourseRows = useMemo(() => {
-    if (!roleNumbers) return courseStats.courses;
-    const totals = new Map<string, { course: string; logins: number; seconds: number; users: Set<string> }>();
-    courseRows.forEach((row) => {
-      const entry = totals.get(row.course) || { course: row.course, logins: 0, seconds: 0, users: new Set<string>() };
-      entry.logins += row.logins;
-      entry.seconds += row.seconds;
-      entry.users.add(row.nationalNumber);
-      totals.set(row.course, entry);
-    });
-    return Array.from(totals.values())
-      .map((entry) => ({ ...entry, users: entry.users.size }))
-      .sort((a, b) => b.seconds - a.seconds);
-  }, [roleNumbers, courseRows, courseStats.courses]);
+  const courseCourseRows = useMemo(() => buildCourseTotals(courseRows), [courseRows]);
 
   const totalCourseSeconds = courseCourseRows.reduce((sum, row) => sum + row.seconds, 0);
   const totalCourseLogins = courseCourseRows.reduce((sum, row) => sum + row.logins, 0);
@@ -1253,7 +1222,7 @@ const ReportsPage: React.FC = () => {
           rows={[...courseCourseRows]
             .sort((a, b) => b.seconds - a.seconds)
             .map((row) => [
-              COURSE_LABELS[row.course] || row.course,
+              courseLabel(row.course),
               n(row.logins),
               n(row.users),
               formatDuration(row.seconds),
@@ -1272,7 +1241,7 @@ const ReportsPage: React.FC = () => {
           <h3>كم دقيقة قُضيت في كل مقرر؟</h3>
           <Bars
             rows={courseCourseRows.map((row) => [
-              COURSE_LABELS[row.course] || row.course,
+              courseLabel(row.course),
               row.seconds,
               formatDuration(row.seconds),
             ])}
@@ -1283,7 +1252,7 @@ const ReportsPage: React.FC = () => {
           <h3>مرّات الدخول حسب المقرر</h3>
           <Bars
             rows={courseCourseRows.map((row) => [
-              COURSE_LABELS[row.course] || row.course,
+              courseLabel(row.course),
               row.logins,
             ])}
             max={Math.max(...courseCourseRows.map((row) => row.logins), 1)}

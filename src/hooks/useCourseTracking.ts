@@ -1,14 +1,17 @@
 import { useEffect } from 'react';
 import { apiFetch } from '../utils/api';
 import { getAuthState } from '../utils/auth';
-import { getCourseState } from '../utils/courseState';
+import { courseForPath, getCourseState } from '../utils/courseState';
 
 /**
  * Sends a course-usage heartbeat while a learner is signed in.
  *
  * Every 30s (only while the tab is visible) it posts the elapsed seconds
- * together with the current course, so time is attributed to whatever the
- * learner is actually browsing. The server accumulates it per
+ * together with the course being browsed, so time is attributed to whatever
+ * the learner is actually looking at. The course is read from the URL at send
+ * time (`courseForPath`), not from `currentCourse` alone: that value is the
+ * letters language choice and never changed on /numbers or /awareness, which
+ * made math and awareness impossible to record. The server accumulates it per
  * (user, day, course) in `visits.json → courseActivity`.
  */
 const TICK_MS = 30000;
@@ -39,7 +42,7 @@ export function useCourseTracking() {
           nationalNumber: auth.user.nationalNumber,
           name: auth.user.name,
           school: auth.user.school,
-          course: getCourseState(),
+          course: courseForPath(window.location.pathname, getCourseState()),
           seconds,
         }),
       }).catch(() => {
